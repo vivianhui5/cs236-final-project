@@ -1,0 +1,30 @@
+{
+  "n": 50,
+  "ms": [
+    2,
+    3,
+    4,
+    6,
+    8
+  ],
+  "k": 1,
+  "phi_public": 0.7,
+  "phi_base": 0.8,
+  "phi_noisy": [
+    0.95
+  ],
+  "equal_lams": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "values": "uniform",
+  "lam_step": 0.05,
+  "max_rounds": 10,
+  "trials": 5000,
+  "seed": 0,
+  "quick": false,
+  "timestamp": "2026-10-08 15:57:39"
+}

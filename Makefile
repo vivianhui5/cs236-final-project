@@ -1,0 +1,32 @@
+PY := .venv/bin/python
+
+.PHONY: setup test exp0 exp1 exp2 exp3 all quick plots
+
+setup:
+	python3 -m venv .venv
+	$(PY) -m pip install -e ".[dev]"
+
+test:
+	$(PY) -m pytest -q
+
+exp0:
+	$(PY) experiments/exp0_replicate_kr.py && $(PY) plotting/plot_exp0.py
+
+exp1:
+	$(PY) experiments/exp1_two_dms.py && $(PY) plotting/plot_exp1.py
+
+exp2:
+	$(PY) experiments/exp2_many_dms.py && $(PY) plotting/plot_exp2.py
+
+exp3:
+	$(PY) experiments/exp3_heterogeneous.py && $(PY) plotting/plot_exp3.py
+
+all: exp0 exp1 exp2 exp3
+
+plots:
+	for i in 0 1 2 3; do $(PY) plotting/plot_exp$$i.py; done
+
+quick:
+	for e in exp0_replicate_kr exp1_two_dms exp2_many_dms exp3_heterogeneous; do \
+		$(PY) experiments/$$e.py --quick || exit 1; done
+	$(MAKE) plots

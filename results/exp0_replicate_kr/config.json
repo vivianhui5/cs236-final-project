@@ -1,0 +1,10 @@
+{
+  "n": 3,
+  "theta_max": 4.0,
+  "grid": 40,
+  "values": "uniform",
+  "trials": 100000,
+  "seed": 0,
+  "quick": false,
+  "timestamp": "2026-10-08 15:50:47"
+}
