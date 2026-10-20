@@ -1,15 +1,4 @@
-"""Experiment 1: two decision makers blending public and private rankings.
-
-For m = 2, sweep every (lam1, lam2) on a grid, for several public/private
-accuracies, hires-per-DM k, and candidate value distributions. lam is the
-weight on the PUBLIC ranking (lam = 1: all public, lam = 0: all private).
-
-Outputs (results/exp1_two_dms/):
-  grid.csv     one row per (config, lam1, lam2): utilities, welfare, recovery,
-               and each DM's gain from deviating (is_nash marks grid equilibria)
-  summary.csv  one row per config: W(all public), W(all private), welfare-optimal
-               profile, symmetric optimum, Nash equilibria, recovery vs. public top-mk
-"""
+"""m=2. Sweep (lam1, lam2). Writes results/exp1_two_dms/{grid,summary}.csv."""
 
 import argparse
 import itertools
@@ -25,7 +14,7 @@ CONFIG_COLS = ["values", "k", "phi_public", "phi_private"]
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--n", type=int, default=20)
     p.add_argument("--ks", type=ints, default="1,3")
     p.add_argument("--phi-public", type=floats, default="0.5,0.7")
@@ -34,8 +23,7 @@ def parse_args():
     p.add_argument("--lam-step", type=float, default=0.05)
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--allow-private-better", action="store_true",
-                   help="also run configs with phi_private <= phi_public")
+    p.add_argument("--allow-private-better", action="store_true")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 

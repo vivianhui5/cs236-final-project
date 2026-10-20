@@ -1,21 +1,4 @@
-"""Experiment 3: one inaccurate decision maker among m.
-
-Decision maker p (index 0) has a much noisier private ranking (phi_noisy) than
-the other m - 1 (phi_base). We compare two weighting schemes:
-
-  equal           every DM uses the same lam (swept over --equal-lams)
-  accuracy_aware  each DM plays its own best response; we run best-response
-                  dynamics on the lam grid starting from all-public (lam = 1)
-
-Each scheme is run in two coupled markets: "with_p" (p is noisy) and
-"replaced" (p's private ranking regenerated at phi_base from the same random
-draws). Delta_p = J(replaced) - J(with_p): how much the noisy DM hurts
-recovery of the true top-mk.
-
-Outputs (results/exp3_heterogeneous/):
-  results.csv  one row per (m, phi_noisy, scheme, lam, market)
-  deltas.csv   one row per (m, phi_noisy, scheme, lam) with Delta_p and welfare change
-"""
+"""One noisy firm (index 0). Writes results/exp3_heterogeneous/{results,deltas}.csv."""
 
 import argparse
 import itertools
@@ -27,11 +10,11 @@ import pandas as pd
 from monoculture import Market, best_response_dynamics, lam_grid
 from monoculture.io import floats, ints, results_dir, save_config, save_csv
 
-P = 0  # index of the noisy decision maker
+P = 0
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--n", type=int, default=50)
     p.add_argument("--ms", type=ints, default="2,3,4,6,8")
     p.add_argument("--k", type=int, default=1)
@@ -85,7 +68,7 @@ def main():
         for which, market in markets.items():
             for lam in args.equal_lams:
                 rows.append(describe(market, [lam] * m, cfg, "equal", f"{lam:g}", which))
-            lams, converged, _ = best_response_dynamics(market, [1.0] * m, grid, args.max_rounds)
+            lams, converged = best_response_dynamics(market, [1.0] * m, grid, args.max_rounds)
             rows.append(describe(market, lams, cfg, "accuracy_aware", "BR", which, converged))
         print(f"  m={m}, phi_noisy={phi_noisy} done ({time.time() - start:.0f}s)")
 

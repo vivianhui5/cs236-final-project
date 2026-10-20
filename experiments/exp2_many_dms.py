@@ -1,16 +1,4 @@
-"""Experiment 2: many decision makers (symmetric blending weights).
-
-For m decision makers each hiring k of n candidates, sweep a common weight lam
-(everyone uses the same lam; lam = weight on the PUBLIC ranking). For each lam
-we also compute one DM's best unilateral deviation (by symmetry any DM works),
-which identifies symmetric Nash equilibria on the grid (best response == lam).
-
-Outputs (results/exp2_many_dms/):
-  sweep.csv    one row per (config, lam): welfare, efficiency, recovery of the
-               true top-mk, best-response lam and deviation gain
-  summary.csv  one row per config: all-public vs all-private vs best symmetric
-               welfare, symmetric equilibria, recovery vs. public top-mk
-"""
+"""Shared lam, m firms. Writes results/exp2_many_dms/{sweep,summary}.csv."""
 
 import argparse
 import itertools
@@ -23,7 +11,7 @@ from monoculture.io import floats, ints, results_dir, save_config, save_csv, str
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--n", type=int, default=50)
     p.add_argument("--ms", type=ints, default="2,3,4,6,8")
     p.add_argument("--ks", type=ints, default="1,3")
@@ -59,7 +47,7 @@ def main():
         rows = []
         for lam in grid:
             o = market.evaluate(lam)
-            br_lam, br_u, _ = best_response(market, 0, [lam] * m, grid)
+            br_lam, br_u = best_response(market, 0, [lam] * m, grid)
             rows.append({
                 **cfg, "lam": lam,
                 "W": o.welfare, "W_se": o.welfare_se, "efficiency": o.efficiency,

@@ -1,5 +1,3 @@
-"""Plot Experiment 0: equilibrium regions in the (theta_H, theta_A) plane (K&R Fig. 3)."""
-
 import numpy as np
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch

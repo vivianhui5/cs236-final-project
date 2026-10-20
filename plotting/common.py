@@ -1,12 +1,10 @@
-"""Shared plotting helpers. Plot scripts only read CSVs written by experiments/."""
-
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import pandas as pd
 
-from monoculture.io import REPO_ROOT, RESULTS_DIR  # noqa: E402
+from monoculture.io import REPO_ROOT, RESULTS_DIR
 
 plt.rcParams.update({
     "figure.dpi": 120,

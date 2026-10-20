@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "monoculture"
 version = "0.1.0"
-description = "Blending public and private rankings in competitive selection (CS236 final project)"
+description = "CS236 final project"
 requires-python = ">=3.10"
 dependencies = ["numpy", "pandas", "matplotlib"]
 

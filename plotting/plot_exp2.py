@@ -1,5 +1,3 @@
-"""Plot Experiment 2: many decision makers with a common blending weight."""
-
 from common import facet_grid, load, save
 
 EXP = "exp2_many_dms"

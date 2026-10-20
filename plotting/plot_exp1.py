@@ -1,5 +1,3 @@
-"""Plot Experiment 1: two decision makers sweeping (lam1, lam2)."""
-
 import numpy as np
 
 from common import facet_grid, load, save

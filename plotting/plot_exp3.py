@@ -1,5 +1,3 @@
-"""Plot Experiment 3: effect of one inaccurate decision maker."""
-
 from common import facet_grid, load, save
 
 EXP = "exp3_heterogeneous"
