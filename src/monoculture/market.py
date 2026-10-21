@@ -38,6 +38,7 @@ class Market:
         trials=10_000,
         seed=0,
         cache_mb=512,
+        resample_values=False,
     ):
         phi_private = [float(p) for p in np.atleast_1d(phi_private)]
         self.m = len(phi_private)
@@ -61,8 +62,19 @@ class Market:
         self.pos_private = np.stack(
             [sample_mallows(p, self._u_private[j]) for j, p in enumerate(phi_private)]
         )
-        self.ev = expected_order_statistics(values, n)
-        self.max_welfare = float(self.ev[: self.ell].sum())
+        # Columns of trial_values are true ranks for that trial (0 = best). None means
+        # use the expected skill of each rank instead of a fresh draw.
+        self.trial_values = None
+        if resample_values:
+            if values != "gaussian":
+                raise ValueError("resample_values only supports gaussian skills")
+            raw = rng.standard_normal((trials, n))
+            self.trial_values = -np.sort(-raw, axis=1)
+            self.ev = self.trial_values.mean(axis=0)
+            self.max_welfare = float(self.trial_values[:, : self.ell].sum(axis=1).mean())
+        else:
+            self.ev = expected_order_statistics(values, n)
+            self.max_welfare = float(self.ev[: self.ell].sum())
 
         self._cache = {}
         self._cache_budget = cache_mb * 2**20
@@ -109,7 +121,10 @@ class Market:
     def evaluate(self, lams):
         lams = self._check_lams(lams)
         picks = self.hire(lams)
-        vals = self.ev[picks]
+        if self.trial_values is None:
+            vals = self.ev[picks]
+        else:
+            vals = self.trial_values[np.arange(self.trials)[:, None], picks]
         per_dm = np.stack([(vals * (self.order == j)).sum(axis=1) for j in range(self.m)], axis=1)
         welfare = per_dm.sum(axis=1)
         overlap = (picks < self.ell).sum(axis=1)

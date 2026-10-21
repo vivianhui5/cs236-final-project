@@ -1,0 +1,109 @@
+# CS236 final project
+
+Aarna Pal-Yadav and Vivian Hui. Simulations for "Blending Public and Private Rankings in Competitive Decision Making." The precedent is Kleinberg and Raghavan, "Algorithmic Monoculture and Social Welfare" (PNAS 2021). K&R give each firm a binary choice: use the shared algorithm, or use its own noisier independent ranking. This project lets each firm blend the two and choose the weight.
+
+The repo is a simulation library plus one script per experiment. Experiments write CSVs. Plot scripts only read those CSVs. There are no notebooks.
+
+## Question
+
+Firms hire from one pool. Every candidate has a latent skill that is worth the same to every firm. Each firm sees a shared public ranking (a screening tool, more data, more accurate) and its own private ranking (less data, noisier, independent). The project asks:
+
+1. Can a firm get a better hire by mixing the public ranking with its worse private ranking?
+2. If every firm picks its own mixture, is total welfare higher than when everyone follows the public ranking? Is the welfare-maximizing mixture a Nash equilibrium?
+3. As more independent private rankings are added, does the set of hires recover the true top candidates better than the public ranking alone? How much does one very noisy firm hurt that?
+
+An LLM-leaderboard version of the same question (public leaderboard vs private evals) is motivation only. Every experiment here is synthetic.
+
+## Model
+
+- `n` candidates, indexed `0 .. n-1` in true order. Index 0 is the best. `m` firms each hire `k` candidates. Require `n >= m*k`. `ell = m*k` is the number of hires and the size of the "true top" set.
+- Candidate values are i.i.d. from `--values`: `uniform` on [0, 1], standard `gaussian`, `exponential` rate 1, `pareto` shape 2 (shifted to min 1), or deterministic `linear` from 1 down to 0. The Mallows model only uses the order, so utilities use the expected order statistics of that distribution (`src/monoculture/values.py`). Same expectation as redrawing values every trial, lower variance. Do not "fix" this by sampling values inside the loop.
+- A ranking is a Mallows draw centered on the true order: `Pr[pi] ∝ phi ** kendall_tau(pi, pi*)`, with `phi` in [0, 1]. `phi = 0` is the true ranking. `phi = 1` is uniform over permutations. Smaller phi is more accurate. This is the opposite direction from K&R, who use `theta = 1/phi - 1` with larger theta more accurate. Convert with `phi_from_kr_theta` in `src/monoculture/mallows.py`. The public ranking has `phi_public`. Firm `j` has `phi_private[j]`. The proposal assumes the public ranking is more accurate (`phi_public < phi_private`).
+- Stored rankings are position arrays. `pos[t, i]` is the rank of candidate `i` in trial `t`, and 0 means ranked first. `pos[t, 0] == 0` means the true best candidate is ranked first. It is not a list of candidates in ranked order. `np.argsort(pos, axis=1)` turns it into that list.
+- Firm `j` scores candidate `i` by `S_j(i) = lam_j * pi_A[i] + (1 - lam_j) * pi_j[i]`. Lower score is better. **`lam` is the weight on the public ranking.** `lam = 1` is "follow the public ranking." `lam = 0` is "follow my private ranking." The proposal's prose sometimes says the opposite. The formula and this code are the source of truth. A scalar `lam` passed to `Market.evaluate` is broadcast to every firm.
+- Ties in `S` are broken by a fresh random permutation per firm per trial. The integer sort key is `round(score * 1e6) * n + tiebreak`. On the 0.05 and 0.01 lambda grids the score gaps are much larger than `1e-6`, so this does not merge distinct scores.
+- Pick order is one random shuffle of the multiset with `k` copies of each firm, for example `112212122112` when `m = 2` and `k = 6`. It is not "flip a coin each turn" and it is not a snake draft. On its turn a firm hires its best-scored remaining candidate.
+- `U_j` is firm `j`'s expected total value hired. `W = sum_j U_j`. `efficiency = W / W_max`, where `W_max` is the expected value of hiring exactly the true top `ell` candidates.
+- Recovery: `overlap = |true top ell ∩ hired|`. Jaccard is `overlap / (2*ell - overlap)`, which is `|A ∩ B| / |A ∪ B|` because both sets have size `ell`. The public baseline (`Market.public_baseline`) is the top `ell` of the public ranking, not the hiring mechanism run at `lam = 1`. Those two sets coincide, and a test checks that.
+
+## Randomness and equilibria
+
+`Market` draws rankings, tie-breaks, and the pick order once, in `__init__`. Every lambda profile is then scored on those same draws. Comparisons like `W(lam) - W(1)` are not swamped by Monte Carlo noise. Pass the same `seed` to recreate a market. `with_private_phi(j, phi)` copies the market and redraws firm `j`'s private ranking from the same underlying uniforms, so two noise levels stay coupled. Experiment 1-video uses this so the heatmap moves instead of flickering. The copy resets its own score cache. Do not share the spent cache budget across copies.
+
+Equilibria are on the lambda grid (`--lam-step`, default 0.05). A profile is Nash when neither firm can strictly raise its own utility by moving to another grid point (`gain1 <= 0` and `gain2 <= 0` in `analysis.add_deviation_gains`). A reported gain smaller than `U_se` is a tie, not a real deviation. `best_response_dynamics` walks firms in order and moves a firm only when the move strictly helps. `converged` in experiment 3 says whether that walk stopped within `--max-rounds`. It is not a proof that the profile is the only equilibrium.
+
+## Layout
+
+```
+src/monoculture/mallows.py    sampler, Kendall tau, K&R theta conversion
+src/monoculture/values.py     expected order statistics
+src/monoculture/market.py     Market, hiring, welfare, Jaccard
+src/monoculture/game.py       lam_grid, best_response, best_response_dynamics
+src/monoculture/analysis.py   Nash gains on a saved (lam1, lam2) grid
+src/monoculture/io.py         results dirs, config.json, CSV helpers
+experiments/exp*.py           one script per experiment, writes results/<name>/*.csv
+plotting/plot_exp*.py         reads those CSVs, writes results/<name>/figures/
+tests/                        sampler distribution and hiring invariants
+```
+
+Run scripts from the repo root with the venv Python so `monoculture` and `plotting/common.py` both import. `make setup` creates `.venv` and installs the package editable. `config.json` next to each CSV records the argparse namespace and a timestamp. The timestamp changes on every run even when the numbers do not.
+
+## Experiments
+
+Defaults below are what the scripts run with no flags. `results/` currently holds one full run of experiments 0 through 3 at those defaults.
+
+**exp0, `experiments/exp0_replicate_kr.py`.** Replicates K&R Figure 3 for the Mallows model. `n = 3`, two firms, `k = 1`, uniform values, 100k trials, theta grid 40 by 40 up to 4. Each firm plays only `lam = 1` (algorithm, A) or `lam = 0` (human, H). `equilibria.csv` has `u_AA`, `u_AH`, `u_HA`, `u_HH`, both welfares, and `region` in `{HH, AH, AA, AA+HH}`. `monoculture_harm` is true when AA is an equilibrium and `W(AA) < W(HH)`. The shaded band in `figures/equilibrium_regions.png` is that set. The dashed line is `theta_A = theta_H`. A correct run shows HH below the diagonal, a thin AH strip just above it, and AA in the rest, with the harm shading inside AA along the strip. About 3 minutes.
+
+**exp1, `experiments/exp1_two_dms.py`.** The main two-firm picture. `n = 20`, `k` in {1, 3}, `phi_public` in {0.5, 0.7}, `phi_private` in {0.6, 0.7, 0.8, 0.9} but rows with `phi_private <= phi_public` are skipped unless `--allow-private-better`, values in {uniform, exponential}, lambda step 0.05, 10k trials. `grid.csv` is every `(lam1, lam2)` with `U1`, `U2`, `W`, Jaccard, standard errors, `gain1`, `gain2`, `is_nash`. `summary.csv` has, per config, `W_public`, `W_private`, the welfare-maximizing `(lam1_opt, lam2_opt)`, whether it beats both corners (`opt_beats_both`), whether that point is itself Nash, the symmetric optimum, the list of Nash profiles, and Jaccard against `jaccard_public_topk`.
+
+Heatmaps (`figures/heatmaps_<values>_k<k>_pub<phi>.png`): one column per `phi_private`. x is `lam1`, y is `lam2`. Top row is W, bottom row is Jaccard. Yellow is high. The solid white curve is firm 1's best response to each `lam2`. The dashed white curve is firm 2's best response to each `lam1`. A red circle is a crossing, i.e. a Nash equilibrium. An orange star is the welfare maximum. A circle with the star on top of it means those two points are the same grid cell. Corners: (0, 0) is both private, (1, 1) is both public. `summary.png` collapses this. Top: welfare divided by all-public welfare. Middle: best symmetric lambda, which rises toward 1 as the private ranking gets noisier. Bottom: best Jaccard versus the public ranking's own top `m*k` (dashed).
+
+On the default uniform, `k = 1`, `phi_public = 0.5` run, the welfare-max and the Nash sit together near (0.55, 0.55) when `phi_private = 0.6`, separate slightly by 0.8 (Nash closer to all-public than the star), and both land on (1, 1) at `phi_private = 0.9`. Welfare gains over all-public are about 1 to 5 percent. Jaccard of the best blend is above the public top-`ell` whenever the private ranking is not too noisy.
+
+**exp1-video, `experiments/exp1_video.py`.** Same two-firm welfare heatmap, but `phi_private` moves from 0.9 down to 0.5 in steps of 0.01. Defaults: `n = 20`, `k = 1`, `phi_public = 0.5`, lambda step 0.05. Every heatmap cell has its own 10k trials. A trial draws 20 skills from N(0, 1), sorts them so index 0 is the best this trial, and draws fresh Mallows rankings around that order. Hired candidates are paid their drawn skills. Cells do not share trials. No best-response curves. Red circle is Nash, orange star is max W, and the lines are their paths from the start of the sweep. The color scale is fixed for every frame. Its low and high are the min and max welfare on the frame that contains the overall maximum (private noise 0.5), so later frames are not all one color. Cells below that floor share the bottom color. `experiments/exp1_video.py --shared` writes `results/exp1_video_shared/` instead: skills stay at the expected normal for each rank, and every weight is scored on one set of trials. Plot it with `python plotting/plot_exp1_video.py exp1_video_shared`. The color scale rule is the same. The other experiments still use expected skills and shared trials. `grid.csv` and `summary.csv` hold every frame. `plotting/plot_exp1_video.py` writes `figures/heatmap.gif` at 5 fps plus `frame_start.png` and `frame_end.png`. There is no ffmpeg in this environment, so the animation is a GIF via Pillow. `make exp1-video`.
+
+**exp2, `experiments/exp2_many_dms.py`.** `m` in {2, 3, 4, 6, 8}, `n = 50`, `k` in {1, 3}, `phi_public = 0.7`, `phi_private` in {0.8, 0.9}, uniform values, 5k trials. Every firm is forced to use the same lambda. The sweep does not search mixed profiles. For each shared lambda it also computes one firm's best unilateral deviation, which is enough to mark symmetric Nash equilibria (`is_symmetric_nash`, open circles on `sweeps.png`). `summary.csv` compares all-public (`lam = 1`), all-private (`lam = 0`), and the best shared lambda (`lam_opt`). On the default run `opt_beats_both` is true in every row. All-private is always worse than all-public. `lam_opt` is about 0.45 to 0.65 when private noise is 0.8 and about 0.75 to 0.85 when it is 0.9. The symmetric Nash is that same lambda about half the time and a step or two closer to 1 otherwise. The welfare gap between them is on the order of `W_se`.
+
+**exp3, `experiments/exp3_heterogeneous.py`.** Firm 0 is the noisy one (`phi_noisy`, default 0.95). The other `m - 1` firms have `phi_base = 0.8`. `phi_public = 0.7`, `k = 1`, `n = 50`, `m` in {2, 3, 4, 6, 8}. Two schemes: `equal`, one shared lambda from `--equal-lams`, and `accuracy_aware`, best-response dynamics started from all-public. Each scheme is run twice on coupled markets: `with_p`, and `replaced` (firm 0's private ranking regenerated at `phi_base`). `delta_p = J(replaced) - J(with_p)` in `deltas.csv`. Positive means the noisy firm hurt recovery. The default run has `delta_p` shrinking in `m`, and much smaller under best response than under equal weights, because the noisy firm puts a high lambda on the public ranking (see `best_response_weights.png`). `converged` is false for at least one replaced `m = 8` run. Do not drop those rows. Say the dynamics did not settle.
+
+## Hypotheses, and what the default runs say
+
+- H1. Some lambda vector beats both all-public and all-private. Supported when private rankings are only somewhat worse than the public one. Not supported once they are much worse (`phi_public = 0.5`, `phi_private = 0.9`): the best point is all-public.
+- H2. The welfare-maximizing weights need not be a Nash equilibrium. Supported in exp1. The equilibrium, when it differs, puts more weight on the public ranking than the star. Many of those gaps are within simulation error.
+- H3. Blending recovers the true top `ell` better than the public top `ell`. Supported, and the gap grows with `m` in exp2.
+- H4. The optimal weight on the private ranking falls as that ranking gets noisier. Supported. In this code's sign convention that is "optimal lambda rises toward 1."
+- H5. One very noisy firm matters less as `m` grows. Supported in exp3, for both Jaccard and welfare.
+
+## Running
+
+```bash
+make setup
+make test
+make exp0          # ~3 min
+make exp1          # ~1 min
+make exp1-video    # independent trials per cell, writes the gif
+make exp2          # ~2 min
+make exp3          # ~1 min
+make quick         # tiny versions of exp0-3 only, overwrites their CSVs
+```
+
+`make quick` overwrites `results/exp0` through `results/exp3`. It does not run the video. Do not run it if those CSVs are the numbers being cited.
+
+Flags are argparse on each script. Lists are comma-separated: `--ks 1,3`, `--phi-private 0.8,0.9`, `--values uniform,pareto`. After changing a CSV, rerun the matching `plotting/plot_exp*.py`. Plot scripts fail with a clear message if the CSV is missing.
+
+## Tests
+
+`tests/test_mallows.py` checks `phi = 0`, that rows are permutations, that mean Kendall tau matches the closed form, and that the full distribution on `n = 4` matches Mallows. `tests/test_market.py` checks the pick order has `k` turns per firm, perfect rankings hire the true top, all-public hires the public top `ell`, symmetric firms get equal utility, `with_private_phi` matches a fresh market with the same seed, and order statistics are decreasing. The `n = 4` test draws 200k permutations and is the slow one. It is still under a few seconds.
+
+## Things that look like bugs and are not
+
+- `pos[:, :ell] < ell` in `public_baseline` counts how many of the true top `ell` candidates sit in the public top `ell`. It is correct because columns are candidates in true order.
+- Jaccard uses `picks < ell` because candidate ids below `ell` are exactly the true top `ell`.
+- `best_response` breaks utility ties toward the lower lambda (more weight on the private ranking).
+- exp0 averages the two seats, `(u of firm 0 playing A against H + u of firm 1 playing A against H) / 2`, so the label of "firm 0" does not matter.
+- exp2 skipping a config with `m*k > n` is intentional.
+- The insertion sampler's `0 ** 0` at `phi = 0` is 1 in NumPy and is what makes `phi = 0` return the true ranking. Leave it.
+
+## Adding an experiment
+
+Copy the shape of `experiments/exp1_two_dms.py`: argparse, `results_dir`, `save_config`, build a `Market`, write a CSV with `save_csv`. Put the plot in `plotting/`, reading only the CSV through `plotting/common.py`. Add a Makefile target. Keep the README entry to one bullet. Put interpretation here, not in module docstrings.

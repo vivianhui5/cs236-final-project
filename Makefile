@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup test exp0 exp1 exp2 exp3 all quick plots
+.PHONY: setup test exp0 exp1 exp1-video exp2 exp3 all quick plots
 
 setup:
 	python3 -m venv .venv
@@ -14,6 +14,9 @@ exp0:
 
 exp1:
 	$(PY) experiments/exp1_two_dms.py && $(PY) plotting/plot_exp1.py
+
+exp1-video:
+	$(PY) experiments/exp1_video.py && $(PY) plotting/plot_exp1_video.py
 
 exp2:
 	$(PY) experiments/exp2_many_dms.py && $(PY) plotting/plot_exp2.py

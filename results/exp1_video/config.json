@@ -1,0 +1,15 @@
+{
+  "n": 20,
+  "k": 1,
+  "phi_public": 0.5,
+  "phi_start": 0.9,
+  "phi_end": 0.5,
+  "phi_step": 0.01,
+  "values": "gaussian",
+  "lam_step": 0.05,
+  "trials": 10000,
+  "seed": 0,
+  "workers": 7,
+  "quick": false,
+  "timestamp": "2026-10-20 15:28:41"
+}
