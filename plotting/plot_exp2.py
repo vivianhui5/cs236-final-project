@@ -1,12 +1,12 @@
-from common import facet_grid, load, save
+from common import facet_grid, fmt_theta, load, save
 
 EXP = "exp2_many_dms"
 
 
 def sweeps(sweep):
-    groups = list(sweep.groupby(["values", "k", "phi_public", "phi_private"]))
+    groups = list(sweep.groupby(["values", "k", "theta_public", "theta_private"]))
     fig, axes = facet_grid(2, len(groups), width=4.2, height=3.2)
-    for col, ((values, k, phi_a, phi_p), s) in enumerate(groups):
+    for col, ((values, k, theta_a, theta_p), s) in enumerate(groups):
         for m, t in s.groupby("m"):
             line, = axes[0, col].plot(t.lam, t.efficiency, "-", label=f"m={m}")
             nash = t[t.is_symmetric_nash]
@@ -14,7 +14,10 @@ def sweeps(sweep):
                                  edgecolors=line.get_color(), s=40)
             axes[1, col].plot(t.lam, t.jaccard, "-", c=line.get_color(), label=f"m={m}")
             axes[1, col].axhline(t.jaccard_public_topk.iloc[0], c=line.get_color(), ls="--", lw=0.8)
-        axes[0, col].set_title(f"{values}, k={k}, pub={phi_a:g}, priv={phi_p:g}", fontsize=9)
+        axes[0, col].set_title(
+            f"{values}, k={k}, public θ={fmt_theta(theta_a)}, private θ={fmt_theta(theta_p)}",
+            fontsize=9,
+        )
         axes[0, col].set_ylabel("efficiency (W / W_max)")
         axes[1, col].set_ylabel("Jaccard w/ true top-mk")
         axes[1, col].set_xlabel(r"common $\lambda$ (weight on public)")
@@ -28,9 +31,9 @@ def summary_plots(summary):
     groups = list(summary.groupby(["values", "k"]))
     fig, axes = facet_grid(2, len(groups), width=4.2, height=3.2)
     for col, ((values, k), s) in enumerate(groups):
-        for (phi_a, phi_p), t in s.groupby(["phi_public", "phi_private"]):
+        for (theta_a, theta_p), t in s.groupby(["theta_public", "theta_private"]):
             t = t.sort_values("m")
-            label = f"pub={phi_a:g}, priv={phi_p:g}"
+            label = f"public θ={fmt_theta(theta_a)}, private θ={fmt_theta(theta_p)}"
             line, = axes[0, col].plot(t.m, t.W_opt / t.W_public - 1, "o-", label=label)
             axes[0, col].plot(t.m, t.W_nash_mean / t.W_public - 1, "^--", c=line.get_color(), alpha=0.6)
             axes[1, col].plot(t.m, t.jaccard_max - t.jaccard_public_topk, "o-", c=line.get_color(), label=label)

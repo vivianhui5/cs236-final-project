@@ -18,11 +18,11 @@ def parse_args():
     p.add_argument("--n", type=int, default=50)
     p.add_argument("--ms", type=ints, default="2,3,4,6,8")
     p.add_argument("--k", type=int, default=1)
-    p.add_argument("--phi-public", type=float, default=0.7)
-    p.add_argument("--phi-base", type=float, default=0.8)
-    p.add_argument("--phi-noisy", type=floats, default="0.95")
+    p.add_argument("--theta-public", type=float, default=1 / 0.7 - 1)
+    p.add_argument("--theta-base", type=float, default=1 / 0.8 - 1)
+    p.add_argument("--theta-noisy", type=floats, default=f"{1 / 0.95 - 1}")
     p.add_argument("--equal-lams", type=floats, default="0,0.25,0.5,0.75,1")
-    p.add_argument("--values", default="uniform")
+    p.add_argument("--values", default="gaussian")
     p.add_argument("--lam-step", type=float, default=0.05)
     p.add_argument("--max-rounds", type=int, default=10)
     p.add_argument("--trials", type=int, default=5_000)
@@ -55,27 +55,29 @@ def main():
 
     rows = []
     start = time.time()
-    for m, phi_noisy in itertools.product(args.ms, args.phi_noisy):
+    for m, theta_noisy in itertools.product(args.ms, args.theta_noisy):
         if m * args.k > args.n:
             continue
-        cfg = dict(m=m, k=args.k, phi_public=args.phi_public, phi_base=args.phi_base, phi_noisy=phi_noisy)
+        cfg = dict(m=m, k=args.k, theta_public=args.theta_public,
+                   theta_base=args.theta_base, theta_noisy=theta_noisy)
         markets = {
-            "with_p": Market(args.n, args.k, args.phi_public, [phi_noisy] + [args.phi_base] * (m - 1),
+            "with_p": Market(args.n, args.k, args.theta_public,
+                             [theta_noisy] + [args.theta_base] * (m - 1),
                              args.values, args.trials, args.seed),
         }
-        markets["replaced"] = markets["with_p"].with_private_phi(P, args.phi_base)
+        markets["replaced"] = markets["with_p"].with_private_theta(P, args.theta_base)
 
         for which, market in markets.items():
             for lam in args.equal_lams:
                 rows.append(describe(market, [lam] * m, cfg, "equal", f"{lam:g}", which))
             lams, converged = best_response_dynamics(market, [1.0] * m, grid, args.max_rounds)
             rows.append(describe(market, lams, cfg, "accuracy_aware", "BR", which, converged))
-        print(f"  m={m}, phi_noisy={phi_noisy} done ({time.time() - start:.0f}s)")
+        print(f"  m={m}, theta_noisy={theta_noisy:.4g} done ({time.time() - start:.0f}s)")
 
     results = pd.DataFrame(rows)
     save_csv(results, out / "results.csv")
 
-    keys = ["m", "k", "phi_public", "phi_base", "phi_noisy", "scheme", "lam"]
+    keys = ["m", "k", "theta_public", "theta_base", "theta_noisy", "scheme", "lam"]
     wide = results.pivot_table(index=keys, columns="market",
                                values=["jaccard", "W", "efficiency", "U_others_mean"], aggfunc="first")
     deltas = pd.DataFrame({

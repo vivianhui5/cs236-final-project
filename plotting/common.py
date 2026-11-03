@@ -18,6 +18,10 @@ plt.rcParams.update({
 })
 
 
+def fmt_theta(value) -> str:
+    return f"{float(value):.4g}"
+
+
 def load(exp: str, name: str) -> pd.DataFrame:
     path = RESULTS_DIR / exp / name
     if not path.exists():

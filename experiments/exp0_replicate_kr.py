@@ -8,7 +8,6 @@ import pandas as pd
 
 from monoculture import Market
 from monoculture.io import results_dir, save_config, save_csv
-from monoculture.mallows import phi_from_kr_theta
 
 
 def parse_args():
@@ -16,7 +15,7 @@ def parse_args():
     p.add_argument("--n", type=int, default=3)
     p.add_argument("--theta-max", type=float, default=4.0)
     p.add_argument("--grid", type=int, default=40)
-    p.add_argument("--values", default="uniform")
+    p.add_argument("--values", default="gaussian")
     p.add_argument("--trials", type=int, default=100_000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--quick", action="store_true")
@@ -35,8 +34,7 @@ def main():
     start = time.time()
     for theta_h in thetas:
         for theta_a in thetas:
-            phi_a, phi_h = phi_from_kr_theta([theta_a, theta_h])
-            market = Market(args.n, 1, phi_a, [phi_h, phi_h], args.values, args.trials, args.seed)
+            market = Market(args.n, 1, theta_a, [theta_h, theta_h], args.values, args.trials, args.seed)
             aa, hh = market.evaluate([1, 1]), market.evaluate([0, 0])
             ah, ha = market.evaluate([1, 0]), market.evaluate([0, 1])
             # average the two seats so u(A, H) doesn't depend on who is firm 0
@@ -49,7 +47,7 @@ def main():
             )
             rows.append(
                 dict(
-                    theta_h=theta_h, theta_a=theta_a, phi_h=phi_h, phi_a=phi_a,
+                    theta_h=theta_h, theta_a=theta_a,
                     u_AA=u_aa, u_AH=u_ah, u_HA=u_ha, u_HH=u_hh,
                     W_AA=aa.welfare, W_HH=hh.welfare, W_AH=ah.welfare,
                     AA_is_eq=aa_eq, HH_is_eq=hh_eq, region=region,

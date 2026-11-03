@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup test exp0 exp1 exp1-video exp2 exp3 all quick plots
+.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 all quick plots
 
 setup:
 	python3 -m venv .venv
@@ -20,6 +20,9 @@ exp1-video:
 
 exp2:
 	$(PY) experiments/exp2_many_dms.py && $(PY) plotting/plot_exp2.py
+
+exp2-fractions:
+	$(PY) experiments/exp2_many_dms.py --hire-fractions 0.1,0.2,0.5 --ms 1,2,3,4,6,8 && $(PY) plotting/plot_exp2_fixed_fraction.py
 
 exp3:
 	$(PY) experiments/exp3_heterogeneous.py && $(PY) plotting/plot_exp3.py

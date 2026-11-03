@@ -3,34 +3,40 @@ import itertools
 import numpy as np
 import pytest
 
-from monoculture.mallows import expected_kendall_tau, kendall_tau_distance, sample_mallows
+from monoculture.mallows import (
+    dispersion_from_theta,
+    expected_kendall_tau,
+    kendall_tau_distance,
+    sample_mallows,
+)
 
 
-def test_phi_zero_is_true_ranking():
-    pos = sample_mallows(0.0, np.random.default_rng(0).random((100, 8)))
+def test_infinite_theta_is_true_ranking():
+    pos = sample_mallows(np.inf, np.random.default_rng(0).random((100, 8)))
     assert (pos == np.arange(8)).all()
 
 
 def test_positions_are_permutations():
-    pos = sample_mallows(0.7, np.random.default_rng(1).random((500, 12)))
+    pos = sample_mallows(1 / 0.7 - 1, np.random.default_rng(1).random((500, 12)))
     assert (np.sort(pos, axis=1) == np.arange(12)).all()
 
 
-@pytest.mark.parametrize("phi", [0.3, 0.7, 1.0])
-def test_mean_kendall_tau_matches_closed_form(phi):
+@pytest.mark.parametrize("theta", [1 / 0.3 - 1, 1 / 0.7 - 1, 0.0])
+def test_mean_kendall_tau_matches_closed_form(theta):
     n, trials = 10, 40_000
-    pos = sample_mallows(phi, np.random.default_rng(2).random((trials, n)))
+    pos = sample_mallows(theta, np.random.default_rng(2).random((trials, n)))
     d = kendall_tau_distance(pos)
     se = d.std() / np.sqrt(trials)
-    assert abs(d.mean() - expected_kendall_tau(phi, n)) < 4 * se + 1e-9
+    assert abs(d.mean() - expected_kendall_tau(theta, n)) < 4 * se + 1e-9
 
 
 def test_exact_distribution_small_n():
-    n, phi, trials = 4, 0.5, 200_000
-    pos = sample_mallows(phi, np.random.default_rng(3).random((trials, n)))
+    n, theta, trials = 4, 1.0, 200_000
+    pos = sample_mallows(theta, np.random.default_rng(3).random((trials, n)))
+    dispersion = float(dispersion_from_theta(theta))
     perms = list(itertools.permutations(range(n)))
     weights = np.array(
-        [phi ** kendall_tau_distance(np.array([p]))[0] for p in perms], dtype=float
+        [dispersion ** kendall_tau_distance(np.array([p]))[0] for p in perms], dtype=float
     )
     expected = weights / weights.sum()
     index = {p: i for i, p in enumerate(perms)}

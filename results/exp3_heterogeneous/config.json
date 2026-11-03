@@ -8,10 +8,10 @@
     8
   ],
   "k": 1,
-  "phi_public": 0.7,
-  "phi_base": 0.8,
-  "phi_noisy": [
-    0.95
+  "theta_public": 0.4285714285714286,
+  "theta_base": 0.25,
+  "theta_noisy": [
+    0.05263157894736836
   ],
   "equal_lams": [
     0.0,
@@ -20,11 +20,11 @@
     0.75,
     1.0
   ],
-  "values": "uniform",
+  "values": "gaussian",
   "lam_step": 0.05,
   "max_rounds": 10,
   "trials": 5000,
   "seed": 0,
   "quick": false,
-  "timestamp": "2026-10-08 15:57:39"
+  "timestamp": "2026-11-03 14:21:34"
 }

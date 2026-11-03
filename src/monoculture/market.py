@@ -32,21 +32,21 @@ class Market:
         self,
         n,
         k,
-        phi_public,
-        phi_private,
-        values="uniform",
+        theta_public,
+        theta_private,
+        values="gaussian",
         trials=10_000,
         seed=0,
         cache_mb=512,
         resample_values=False,
     ):
-        phi_private = [float(p) for p in np.atleast_1d(phi_private)]
-        self.m = len(phi_private)
+        theta_private = [float(t) for t in np.atleast_1d(theta_private)]
+        self.m = len(theta_private)
         if n < self.m * k:
             raise ValueError(f"need n >= m*k, got n={n}, m={self.m}, k={k}")
         self.n, self.k, self.trials = n, k, trials
-        self.phi_public = float(phi_public)
-        self.phi_private = phi_private
+        self.theta_public = float(theta_public)
+        self.theta_private = theta_private
         self.values = values
         self.ell = self.m * k
         self._cache_mb = cache_mb
@@ -58,9 +58,9 @@ class Market:
         base = np.repeat(np.arange(self.m), k)
         self.order = rng.permuted(np.tile(base, (trials, 1)), axis=1)
 
-        self.pos_public = sample_mallows(self.phi_public, self._u_public)
+        self.pos_public = sample_mallows(self.theta_public, self._u_public)
         self.pos_private = np.stack(
-            [sample_mallows(p, self._u_private[j]) for j, p in enumerate(phi_private)]
+            [sample_mallows(t, self._u_private[j]) for j, t in enumerate(theta_private)]
         )
         # Columns of trial_values are true ranks for that trial (0 = best). None means
         # use the expected skill of each rank instead of a fresh draw.
@@ -79,14 +79,14 @@ class Market:
         self._cache = {}
         self._cache_budget = cache_mb * 2**20
 
-    def with_private_phi(self, j, phi):
-        # Same draws, firm j's private ranking regenerated at `phi`.
+    def with_private_theta(self, j, theta):
+        # Same draws, firm j's private ranking regenerated at `theta`.
         new = object.__new__(Market)
         new.__dict__.update(self.__dict__)
-        new.phi_private = list(self.phi_private)
-        new.phi_private[j] = float(phi)
+        new.theta_private = list(self.theta_private)
+        new.theta_private[j] = float(theta)
         new.pos_private = self.pos_private.copy()
-        new.pos_private[j] = sample_mallows(phi, self._u_private[j])
+        new.pos_private[j] = sample_mallows(theta, self._u_private[j])
         new._cache = {}
         new._cache_budget = self._cache_mb * 2**20
         return new

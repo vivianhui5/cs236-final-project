@@ -1,4 +1,4 @@
-from common import facet_grid, load, save
+from common import facet_grid, fmt_theta, load, save
 
 EXP = "exp3_heterogeneous"
 
@@ -10,11 +10,11 @@ def label(scheme, lam):
 def main():
     deltas = load(EXP, "deltas.csv")
     results = load(EXP, "results.csv")
-    noisy_levels = sorted(deltas.phi_noisy.unique())
+    noisy_levels = sorted(deltas.theta_noisy.unique())
 
     fig, axes = facet_grid(2, len(noisy_levels), width=4.5, height=3.3)
-    for col, phi_n in enumerate(noisy_levels):
-        d = deltas[deltas.phi_noisy == phi_n]
+    for col, theta_n in enumerate(noisy_levels):
+        d = deltas[deltas.theta_noisy == theta_n]
         for (scheme, lam), t in d.groupby(["scheme", "lam"]):
             t = t.sort_values("m")
             style = "k-o" if scheme == "accuracy_aware" else "--"
@@ -22,7 +22,7 @@ def main():
             axes[1, col].plot(t.m, t.delta_W, style, label=label(scheme, lam))
         axes[0, col].axhline(0, c="k", lw=0.8)
         axes[1, col].axhline(0, c="k", lw=0.8)
-        axes[0, col].set_title(f"noisy DM: $\\phi_p$={phi_n:g}")
+        axes[0, col].set_title(f"less accurate DM: $\\theta_p$={fmt_theta(theta_n)}")
         axes[0, col].set_ylabel(r"$\Delta_p$ = J(replaced) − J(with p)")
         axes[1, col].set_ylabel("W(replaced) − W(with p)")
         axes[1, col].set_xlabel("number of decision makers m")
@@ -31,11 +31,11 @@ def main():
 
     br = results[(results.scheme == "accuracy_aware") & (results.market == "with_p")]
     fig, axes = facet_grid(1, 2, width=4.5, height=3.3)
-    for phi_n, t in br.groupby("phi_noisy"):
+    for theta_n, t in br.groupby("theta_noisy"):
         t = t.sort_values("m")
-        line, = axes[0, 0].plot(t.m, t.lam_p, "o-", label=f"noisy DM (φ={phi_n:g})")
+        line, = axes[0, 0].plot(t.m, t.lam_p, "o-", label=f"less accurate DM (θ={fmt_theta(theta_n)})")
         axes[0, 0].plot(t.m, t.lam_others_mean, "s--", c=line.get_color(), label="other DMs (mean)")
-        axes[0, 1].plot(t.m, t.U_p, "o-", c=line.get_color(), label=f"noisy DM (φ={phi_n:g})")
+        axes[0, 1].plot(t.m, t.U_p, "o-", c=line.get_color(), label=f"less accurate DM (θ={fmt_theta(theta_n)})")
         axes[0, 1].plot(t.m, t.U_others_mean, "s--", c=line.get_color(), label="other DMs (mean)")
     axes[0, 0].set_ylabel(r"best-response $\lambda$ (weight on public)")
     axes[0, 0].set_ylim(-0.05, 1.05)
@@ -43,7 +43,7 @@ def main():
     for ax in axes[0]:
         ax.set_xlabel("number of decision makers m")
         ax.legend(fontsize=7)
-    fig.suptitle("Accuracy-aware (best-response) weights with one noisy DM")
+    fig.suptitle("Accuracy-aware (best-response) weights with one less accurate DM")
     save(fig, EXP, "best_response_weights.png")
 
 

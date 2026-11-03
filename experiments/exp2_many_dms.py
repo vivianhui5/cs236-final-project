@@ -1,7 +1,8 @@
-"""Shared lam, m firms. Writes results/exp2_many_dms/{sweep,summary}.csv."""
+"""Shared lam, m firms; optional fixed hired fractions with scaled candidate pools."""
 
 import argparse
 import itertools
+import math
 import time
 
 import pandas as pd
@@ -13,11 +14,13 @@ from monoculture.io import floats, ints, results_dir, save_config, save_csv, str
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--n", type=int, default=50)
+    p.add_argument("--hire-fractions", type=floats, default=None,
+                   help="Scale n=m*k/f for each fraction; writes exp2_fixed_fraction instead")
     p.add_argument("--ms", type=ints, default="2,3,4,6,8")
     p.add_argument("--ks", type=ints, default="1,3")
-    p.add_argument("--phi-public", type=floats, default="0.7")
-    p.add_argument("--phi-private", type=floats, default="0.8,0.9")
-    p.add_argument("--values", type=strs, default="uniform")
+    p.add_argument("--theta-public", type=floats, default=f"{1 / 0.7 - 1}")
+    p.add_argument("--theta-private", type=floats, default=f"{1 / 0.8 - 1},{1 / 0.9 - 1}")
+    p.add_argument("--values", type=strs, default="gaussian")
     p.add_argument("--lam-step", type=float, default=0.05)
     p.add_argument("--trials", type=int, default=5_000)
     p.add_argument("--seed", type=int, default=0)
@@ -29,20 +32,30 @@ def main():
     args = parse_args()
     if args.quick:
         args.trials, args.lam_step, args.ms, args.ks = 1_000, 0.25, [2, 4], [1]
-    out = results_dir("exp2_many_dms")
+    if args.hire_fractions is not None:
+        if not args.hire_fractions or any(not 0 < f <= 1 for f in args.hire_fractions):
+            raise SystemExit("hire fractions must be in (0, 1]")
+        for f, m, k in itertools.product(args.hire_fractions, args.ms, args.ks):
+            if not math.isclose(m * k / f, round(m * k / f), rel_tol=0, abs_tol=1e-9):
+                raise SystemExit(f"fraction {f} requires a noninteger pool for m={m}, k={k}")
+    out = results_dir("exp2_fixed_fraction" if args.hire_fractions is not None else "exp2_many_dms")
     save_config(out, args)
     grid = lam_grid(args.lam_step)
 
     sweeps, summaries = [], []
     start = time.time()
-    for values, m, k, phi_a, phi_p in itertools.product(
-        args.values, args.ms, args.ks, args.phi_public, args.phi_private
+    for fraction, values, m, k, theta_a, theta_p in itertools.product(
+        args.hire_fractions if args.hire_fractions is not None else [None],
+        args.values, args.ms, args.ks, args.theta_public, args.theta_private
     ):
-        if m * k > args.n:
+        n = args.n if fraction is None else round(m * k / fraction)
+        if m * k > n:
             print(f"  skipping m={m}, k={k}: m*k > n")
             continue
-        cfg = dict(values=values, m=m, k=k, phi_public=phi_a, phi_private=phi_p)
-        market = Market(args.n, k, phi_a, [phi_p] * m, values, args.trials, args.seed)
+        cfg = dict(values=values, m=m, k=k, theta_public=theta_a, theta_private=theta_p)
+        if fraction is not None:
+            cfg.update(n=n, hire_fraction=fraction)
+        market = Market(n, k, theta_a, [theta_p] * m, values, args.trials, args.seed)
         public = market.public_baseline()
         rows = []
         for lam in grid:

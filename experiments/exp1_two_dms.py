@@ -10,16 +10,17 @@ from monoculture import Market, lam_grid
 from monoculture.analysis import add_deviation_gains
 from monoculture.io import floats, ints, results_dir, save_config, save_csv, strs
 
-CONFIG_COLS = ["values", "k", "phi_public", "phi_private"]
+CONFIG_COLS = ["values", "k", "theta_public", "theta_private"]
 
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--n", type=int, default=20)
     p.add_argument("--ks", type=ints, default="1,3")
-    p.add_argument("--phi-public", type=floats, default="0.5,0.7")
-    p.add_argument("--phi-private", type=floats, default="0.6,0.7,0.8,0.9")
-    p.add_argument("--values", type=strs, default="uniform,exponential")
+    p.add_argument("--theta-public", type=floats, default=f"{1 / 0.5 - 1},{1 / 0.7 - 1}")
+    p.add_argument("--theta-private", type=floats,
+                   default=f"{1 / 0.6 - 1},{1 / 0.7 - 1},{1 / 0.8 - 1},{1 / 0.9 - 1}")
+    p.add_argument("--values", type=strs, default="gaussian")
     p.add_argument("--lam-step", type=float, default=0.05)
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
@@ -58,18 +59,20 @@ def summarize(cfg: dict, g: pd.DataFrame, public_jaccard: float) -> dict:
 def main():
     args = parse_args()
     if args.quick:
-        args.trials, args.lam_step, args.ks, args.values = 2_000, 0.25, [1], ["uniform"]
+        args.trials, args.lam_step, args.ks, args.values = 2_000, 0.25, [1], ["gaussian"]
     out = results_dir("exp1_two_dms")
     save_config(out, args)
     grid = lam_grid(args.lam_step)
 
     grids, summaries = [], []
     start = time.time()
-    for values, k, phi_a, phi_p in itertools.product(args.values, args.ks, args.phi_public, args.phi_private):
-        if phi_p <= phi_a and not args.allow_private_better:
+    for values, k, theta_a, theta_p in itertools.product(
+        args.values, args.ks, args.theta_public, args.theta_private
+    ):
+        if theta_p >= theta_a and not args.allow_private_better:
             continue
-        cfg = dict(values=values, k=k, phi_public=phi_a, phi_private=phi_p)
-        market = Market(args.n, k, phi_a, [phi_p, phi_p], values, args.trials, args.seed)
+        cfg = dict(values=values, k=k, theta_public=theta_a, theta_private=theta_p)
+        market = Market(args.n, k, theta_a, [theta_p, theta_p], values, args.trials, args.seed)
         rows = []
         for lam1, lam2 in itertools.product(grid, grid):
             o = market.evaluate([lam1, lam2])

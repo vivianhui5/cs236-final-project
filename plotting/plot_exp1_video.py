@@ -1,4 +1,4 @@
-"""Welfare heatmap as phi_private moves from the first summary row to the last."""
+"""Welfare heatmap as theta_private moves from the first summary row to the last."""
 
 import json
 import sys
@@ -8,7 +8,7 @@ import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.lines import Line2D
 
-from common import load
+from common import fmt_theta, load
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_video"
@@ -17,16 +17,16 @@ EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_video"
 def main():
     grid = load(EXP, "grid.csv")
     summary = load(EXP, "summary.csv")
-    grid["phi_private"] = grid.phi_private.round(5)
-    summary["phi_private"] = summary.phi_private.round(5)
-    phis = summary.phi_private.tolist()
+    grid["theta_private"] = grid.theta_private.round(8)
+    summary["theta_private"] = summary.theta_private.round(8)
+    thetas = summary.theta_private.tolist()
 
     images = {}
     nash_at = []
-    for phi in phis:
-        g = grid[grid.phi_private == phi]
+    for theta in thetas:
+        g = grid[np.isclose(grid.theta_private, theta)]
         lams = sorted(g.lam1.unique())
-        images[phi] = g.pivot(index="lam2", columns="lam1", values="W").loc[lams, lams].to_numpy()
+        images[theta] = g.pivot(index="lam2", columns="lam1", values="W").loc[lams, lams].to_numpy()
         nash = g[g.is_nash]
         if nash.empty:
             nash_at.append((np.nan, np.nan))
@@ -35,12 +35,12 @@ def main():
             nash_at.append((best.lam1, best.lam2))
 
     # Scale from the frame that contains the overall maximum, so the top of the
-    # range is not crushed by the very low welfare at high private noise.
-    best_phi = max(phis, key=lambda phi: images[phi].max())
-    vmin = float(images[best_phi].min())
-    vmax = float(images[best_phi].max())
+    # range is not crushed by the very low welfare at low private accuracy.
+    best_theta = max(thetas, key=lambda theta: images[theta].max())
+    vmin = float(images[best_theta].min())
+    vmax = float(images[best_theta].max())
     fig, ax = plt.subplots(figsize=(5.6, 5.2), layout="constrained")
-    im = ax.imshow(images[phis[0]], origin="lower", extent=[0, 1, 0, 1],
+    im = ax.imshow(images[thetas[0]], origin="lower", extent=[0, 1, 0, 1],
                    vmin=vmin, vmax=vmax, cmap="viridis", aspect="equal")
     fig.colorbar(im, ax=ax, fraction=0.046, label="welfare W")
     trail_w, = ax.plot([], [], color="orange", lw=1.5)
@@ -58,12 +58,13 @@ def main():
                markersize=12, label="max W"),
     ], loc="lower left", fontsize=8)
 
-    phi_public = json.loads((RESULTS_DIR / EXP / "config.json").read_text())["phi_public"]
+    theta_public = json.loads((RESULTS_DIR / EXP / "config.json").read_text())["theta_public"]
 
     def draw(i):
-        phi = phis[i]
-        g = grid[(grid.phi_private == phi) & grid.is_nash]
-        im.set_data(images[phi])
+        theta = thetas[i]
+        selected = np.isclose(grid.theta_private.to_numpy(), theta) & grid.is_nash.to_numpy()
+        g = grid[selected]
+        im.set_data(images[theta])
         trail_w.set_data(summary.lam1_opt.iloc[: i + 1], summary.lam2_opt.iloc[: i + 1])
         trail_n.set_data([p[0] for p in nash_at[: i + 1]], [p[1] for p in nash_at[: i + 1]])
         if g.empty:
@@ -71,17 +72,20 @@ def main():
         else:
             nash_pts.set_offsets(g[["lam1", "lam2"]].to_numpy())
         star.set_offsets([[summary.lam1_opt.iloc[i], summary.lam2_opt.iloc[i]]])
-        ax.set_title(rf"$\phi_{{public}}$ = {phi_public:g},  $\phi_{{private}}$ = {phi:.2f}")
+        ax.set_title(
+            rf"$\theta_{{public}}$ = {fmt_theta(theta_public)},  "
+            rf"$\theta_{{private}}$ = {theta:.3f}"
+        )
         return im
 
     fig_dir = RESULTS_DIR / EXP / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
-    for i, name in ((0, "frame_start.png"), (len(phis) - 1, "frame_end.png")):
+    for i, name in ((0, "frame_start.png"), (len(thetas) - 1, "frame_end.png")):
         draw(i)
         fig.savefig(fig_dir / name)
         print(f"  wrote {(fig_dir / name).relative_to(REPO_ROOT)}")
 
-    anim = FuncAnimation(fig, draw, frames=len(phis), blit=False)
+    anim = FuncAnimation(fig, draw, frames=len(thetas), blit=False)
     gif = fig_dir / "heatmap.gif"
     anim.save(gif, writer=PillowWriter(fps=5))
     plt.close(fig)
