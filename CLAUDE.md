@@ -39,6 +39,7 @@ src/monoculture/mallows.py    sampler and Kendall tau, in accuracy theta
 src/monoculture/values.py     expected order statistics
 src/monoculture/market.py     Market, hiring, welfare, Jaccard
 src/monoculture/game.py       lam_grid, best_response, best_response_dynamics
+src/monoculture/exact.py      exact two-firm A/H utilities by enumerating rankings (exp0)
 src/monoculture/analysis.py   Nash gains on a saved (lam1, lam2) grid
 src/monoculture/io.py         results dirs, config.json, CSV helpers
 experiments/exp*.py           one script per experiment, writes results/<name>/*.csv
@@ -52,7 +53,7 @@ Run scripts from the repo root with the venv Python so `monoculture` and `plotti
 
 Defaults below are what the scripts run with no flags. `results/` currently holds one full run of experiments 0 through 3 at those defaults.
 
-**exp0, `experiments/exp0_replicate_kr.py`.** Replicates K&R Figure 3 for the Mallows model. `n = 3`, two firms, `k = 1`, standard normal values, 100k trials, theta grid 40 by 40 up to 4. Each firm plays only `lam = 1` (algorithm, A) or `lam = 0` (human, H). `equilibria.csv` has `u_AA`, `u_AH`, `u_HA`, `u_HH`, both welfares, and `region` in `{HH, AH, AA, AA+HH}`. `monoculture_harm` is true when AA is an equilibrium and `W(AA) < W(HH)`. The shaded band in `figures/equilibrium_regions.png` is that set. The dashed line is `theta_A = theta_H`. A correct run shows HH below the diagonal, a thin AH strip just above it, and AA in the rest, with the harm shading inside AA along the strip. About 3 minutes.
+**exp0, `experiments/exp0_replicate_kr.py`.** Replicates K&R Figure 3 for the Mallows model, matching their setup: `n = 3`, two firms, `k = 1`, values uniform on [0, 1] (K&R Materials and Methods), theta grid 0 to 4 in 100 steps. Each firm plays only `lam = 1` (algorithm, A) or `lam = 0` (human, H). The default `--method exact` enumerates all `n!` rankings (`src/monoculture/exact.py`), like K&R's symbolic sympy computation, so there is no Monte Carlo noise and it takes about a second. `--method mc` uses `Market` instead (default grid 40, 100k trials, about 3 minutes). Region labels don't change under shifting or positively scaling values, so Uniform[0, 1] and Uniform[-√3, √3] give the same figure. Gaussian values do not. `equilibria.csv` has `u_AA`, `u_AH`, `u_HA`, `u_HH`, the welfares, and `region` in `{HH, AH, AA, AA+HH}`. `monoculture_harm` is true when AA is an equilibrium and `W(AA) < W(HH)`. The plot copies K&R's styling. The hatched band is `monoculture_harm`. Dashed `H*` is where a firm facing H is indifferent, which is exactly `theta_A = theta_H`. Dashed `A*` is where a firm facing A is indifferent (K&R Eq. 6) and is the top of the AH band. A correct run shows HH below the diagonal, the AH band between the two dashed lines (reaching `theta_A = 4` near `theta_H = 3.6`), and the harm band just above `A*`.
 
 **exp1, `experiments/exp1_two_dms.py`.** The main two-firm picture. `n = 20`, `k` in {1, 3}, `theta_public` in {1, 0.429}, `theta_private` in {0.667, 0.429, 0.25, 0.111} but rows with `theta_private >= theta_public` are skipped unless `--allow-private-better`, standard normal values, lambda step 0.05, 10k trials. `grid.csv` is every `(lam1, lam2)` with `U1`, `U2`, `W`, Jaccard, standard errors, `gain1`, `gain2`, `is_nash`. `summary.csv` has, per config, `W_public`, `W_private`, the welfare-maximizing `(lam1_opt, lam2_opt)`, whether it beats both corners (`opt_beats_both`), whether that point is itself Nash, the symmetric optimum, the list of Nash profiles, and Jaccard against `jaccard_public_topk`.
 
@@ -79,7 +80,7 @@ On the default normal, `k = 1`, `theta_public = 1` run, the welfare-max and the 
 ```bash
 make setup
 make test
-make exp0          # ~3 min
+make exp0          # ~1 s exact, ~3 min with --method mc
 make exp1          # ~1 min
 make exp1-video    # independent trials per cell, writes the gif
 make exp2          # ~2 min
@@ -93,7 +94,7 @@ Flags are argparse on each script. Lists are comma-separated: `--ks 1,3`, `--the
 
 ## Tests
 
-`tests/test_mallows.py` checks infinite theta, that rows are permutations, that mean Kendall tau matches the closed form, and that the full distribution on `n = 4` matches Mallows. `tests/test_market.py` checks the pick order has `k` turns per firm, perfect rankings hire the true top, all-public hires the public top `ell`, symmetric firms get equal utility, `with_private_theta` matches a fresh market with the same seed, and order statistics are decreasing. The `n = 4` test draws 200k permutations and is the slow one. It is still under a few seconds.
+`tests/test_mallows.py` checks infinite theta, that rows are permutations, that mean Kendall tau matches the closed form, and that the full distribution on `n = 4` matches Mallows. `tests/test_market.py` checks the pick order has `k` turns per firm, perfect rankings hire the true top, all-public hires the public top `ell`, symmetric firms get equal utility, `with_private_theta` matches a fresh market with the same seed, and order statistics are decreasing. `tests/test_exact.py` checks the exact solver against `Market` at `n = 4` and that equal accuracy makes a firm facing H indifferent. The `n = 4` test draws 200k permutations and is the slow one. It is still under a few seconds.
 
 ## Things that look like bugs and are not
 

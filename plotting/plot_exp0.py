@@ -1,37 +1,70 @@
+import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import ListedColormap
-from matplotlib.patches import Patch
 
 from common import facet_grid, load, save
 
 EXP = "exp0_replicate_kr"
-REGIONS = ["HH", "AH", "AA", "AA+HH"]
-COLORS = ["#e8a0a0", "#7f8fe0", "#c7e3b8", "#f2d98a"]
+# sampled from K&R fig 3
+COLORS = {"AA": "#d2e4cc", "AH": "#929fd8", "HH": "#ecb2b1", "AA+HH": "#f2d98a", "harm": "#7f7f7f"}
+
+
+def grid(df, col, th_h, th_a):
+    return df.pivot(index="theta_a", columns="theta_h", values=col).loc[th_a, th_h].to_numpy(dtype=float)
+
+
+def boundary_at(th_h, th_a, margin, x):
+    # theta_a where margin first turns nonnegative in the column nearest theta_h = x
+    col = margin[:, np.argmin(np.abs(th_h - x))]
+    idx = np.flatnonzero(col >= 0)
+    return th_a[idx[0]] if len(idx) else th_a[-1]
 
 
 def main():
     df = load(EXP, "equilibria.csv")
     th_h, th_a = np.sort(df.theta_h.unique()), np.sort(df.theta_a.unique())
-    piv = df.pivot(index="theta_a", columns="theta_h", values="region").loc[th_a, th_h]
-    harm = df.pivot(index="theta_a", columns="theta_h", values="monoculture_harm").loc[th_a, th_h]
-    codes = piv.replace({r: i for i, r in enumerate(REGIONS)}).to_numpy(dtype=float)
+    X, Y = np.meshgrid(th_h, th_a)
+    d_a = grid(df, "u_AA", th_h, th_a) - grid(df, "u_HA", th_h, th_a)  # >= 0: AA is an equilibrium
+    d_h = grid(df, "u_HH", th_h, th_a) - grid(df, "u_AH", th_h, th_a)  # >= 0: HH is an equilibrium
+    harm = np.minimum(d_a, grid(df, "W_HH", th_h, th_a) - grid(df, "W_AA", th_h, th_a))
+    big = 1e9
 
-    fig, axes = facet_grid(1, 1, width=5.5, height=5)
-    ax = axes[0, 0]
-    extent = [th_h[0], th_h[-1], th_a[0], th_a[-1]]
-    ax.imshow(codes, origin="lower", extent=extent, aspect="auto",
-              cmap=ListedColormap(COLORS), vmin=0, vmax=len(REGIONS) - 1, interpolation="nearest")
-    harm_mask = np.ma.masked_where(~harm.to_numpy(dtype=bool), np.ones(harm.shape))
-    ax.imshow(harm_mask, origin="lower", extent=extent, aspect="auto", cmap=ListedColormap(["#555555"]),
-              alpha=0.45, interpolation="nearest")
-    ax.plot(extent[:2], extent[:2], "k--", lw=1)
-    ax.set_xlabel(r"$\theta_H$ (human accuracy)")
-    ax.set_ylabel(r"$\theta_A$ (algorithm accuracy)")
-    ax.set_title("Pure equilibria, 2 firms (Mallows)")
-    handles = [Patch(color=c, label=r) for r, c in zip(REGIONS, COLORS) if r in set(piv.to_numpy().ravel())]
-    handles.append(Patch(color="#555555", alpha=0.45, label="AA eq. but W(AA) < W(HH)"))
-    ax.legend(handles=handles, loc="upper left", fontsize=8)
-    save(fig, EXP, "equilibrium_regions.png")
+    with plt.rc_context({"axes.grid": False, "axes.spines.top": True, "axes.spines.right": True,
+                         "hatch.color": "#808080", "hatch.linewidth": 1.0}):
+        fig, axes = facet_grid(1, 1, width=6.4, height=4.8)
+        ax = axes[0, 0]
+        ax.set_facecolor(COLORS["AA"])
+        ax.contourf(X, Y, d_h, levels=[0, big], colors=[COLORS["HH"]])
+        ax.contourf(X, Y, np.maximum(d_a, d_h), levels=[-big, 0], colors=[COLORS["AH"]])
+        if (np.minimum(d_a, d_h) > 0).any():
+            ax.contourf(X, Y, np.minimum(d_a, d_h), levels=[0, big], colors=[COLORS["AA+HH"]])
+        if (harm > 0).any():
+            ax.contourf(X, Y, harm, levels=[0, big], colors=[COLORS["harm"]], alpha=0.15)
+            ax.contourf(X, Y, harm, levels=[0, big], colors="none", hatches=["\\"])
+        ax.contour(X, Y, d_a, levels=[0], colors="k", linestyles="--", linewidths=1.5)
+        ax.contour(X, Y, d_h, levels=[0], colors="k", linestyles="--", linewidths=1.5)
+
+        lo, hi = th_h[0], th_h[-1]
+        span = hi - lo
+        ax.text(lo + 0.25 * span, lo + 0.625 * span, "$AA$", ha="center", va="center", fontsize=12)
+        ax.text(lo + 0.625 * span, lo + 0.25 * span, "$HH$", ha="center", va="center", fontsize=12)
+        x_ah = lo + 0.76 * span
+        a_star = boundary_at(th_h, th_a, d_a, x_ah)
+        if a_star > x_ah:
+            ax.text(x_ah, (x_ah + a_star) / 2 + 0.005 * span, "$AH$", ha="center", va="center", fontsize=12)
+        x_star = lo + 0.61 * span
+        ax.text(x_star, boundary_at(th_h, th_a, d_a, x_star) - 0.03 * span, "$A*$",
+                ha="center", va="center", fontsize=12)
+        ax.text(x_star + 0.05 * span, x_star + 0.0175 * span, "$H*$",
+                ha="center", va="center", fontsize=12)
+
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        ticks = [t for t in ax.get_xticks() if lo < t <= hi]
+        ax.set_xticks(ticks)
+        ax.set_yticks(ticks)
+        ax.set_xlabel(r"$\theta_H$")
+        ax.set_ylabel(r"$\theta_A$")
+        save(fig, EXP, "equilibrium_regions.png")
 
 
 if __name__ == "__main__":

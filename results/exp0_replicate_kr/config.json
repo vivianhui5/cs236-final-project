@@ -1,10 +1,11 @@
 {
   "n": 3,
   "theta_max": 4.0,
-  "grid": 40,
-  "values": "gaussian",
+  "grid": 100,
+  "values": "uniform",
+  "method": "exact",
   "trials": 100000,
   "seed": 0,
   "quick": false,
-  "timestamp": "2026-11-03 14:21:34"
+  "timestamp": "2026-11-03 15:42:28"
 }
