@@ -25,12 +25,16 @@ def parse_args():
     p.add_argument("--theta-step", type=float, default=None)
     p.add_argument("--values", default="gaussian")
     p.add_argument("--lam-step", type=float, default=0.05)
+    p.add_argument("--lam-min", type=float, default=0.0,
+                   help="drop weights below this (shared mode); all-private is still scored")
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=7)
+    p.add_argument("--cache-mb", type=int, default=512, help="per-market score cache")
     p.add_argument("--shared", action="store_true",
                    help="one set of trials; skills are expected normals, not redrawn")
     p.add_argument("--quick", action="store_true")
+    p.add_argument("--name", default=None, help="results subdirectory; defaults to exp1_video[_shared]")
     return p.parse_args()
 
 
@@ -96,42 +100,62 @@ def run_theta(job):
     return g, summary
 
 
-def run_shared(args, thetas):
+def run_shared_theta(job):
     # Skills stay at the expected value of each rank. One set of rankings is
-    # reused for every weight; private rankings are redrawn from those same
-    # random numbers as theta changes.
-    grid = lam_grid(args.lam_step)
-    base = Market(
-        args.n, args.k, args.theta_public, [float(thetas[0]), float(thetas[0])],
-        "gaussian", args.trials, args.seed,
+    # reused for every weight. Every theta builds its market from the same seed,
+    # so private rankings come from the same random numbers as theta changes
+    # (the same draws with_private_theta gives; tests/test_market.py checks this).
+    theta, args, grid = job
+    market = Market(
+        args.n, args.k, args.theta_public, [float(theta), float(theta)],
+        "gaussian", args.trials, args.seed, cache_mb=args.cache_mb,
     )
-    frames, summaries = [], []
+    rows = []
+    for lam1 in grid:
+        for lam2 in grid:
+            o = market.evaluate([lam1, lam2])
+            rows.append({
+                "theta_private": float(theta), "lam1": float(lam1), "lam2": float(lam2),
+                "U1": o.utility[0], "U2": o.utility[1],
+                "W": o.welfare, "W_se": o.welfare_se,
+                "jaccard": o.jaccard,
+            })
+    g = add_deviation_gains(pd.DataFrame(rows), [])
+    opt = g.loc[g.W.idxmax()]
+    nash = g[g.is_nash]
+    summary = {
+        "theta_private": float(theta),
+        "lam1_opt": opt.lam1, "lam2_opt": opt.lam2, "W_opt": opt.W,
+        "n_nash": len(nash),
+        "nash": ";".join(f"({r.lam1:g},{r.lam2:g})" for r in nash.itertuples()),
+        "W_public": g[(g.lam1 == 1) & (g.lam2 == 1)].iloc[0].W,
+        "W_private": market.evaluate([0.0, 0.0]).welfare,
+    }
+    return g, summary
+
+
+def run_shared(args, thetas, out):
+    # Each theta is saved to out/parts/ as soon as it finishes, and thetas already
+    # there are skipped, so a stopped run can be resumed by rerunning the command.
+    grid = lam_grid(args.lam_step)
+    grid = grid[grid >= args.lam_min - 1e-9]
+    parts = out / "parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    tag = lambda t: f"theta_{float(t):.6f}"
+    todo = [float(t) for t in thetas if not (parts / f"{tag(t)}_summary.csv").exists()]
+    print(f"  {len(thetas) - len(todo)} theta(s) already saved, {len(todo)} to run", flush=True)
     start = time.time()
-    for theta in thetas:
-        market = base.with_private_theta(0, float(theta)).with_private_theta(1, float(theta))
-        rows = []
-        for lam1 in grid:
-            for lam2 in grid:
-                o = market.evaluate([lam1, lam2])
-                rows.append({
-                    "theta_private": float(theta), "lam1": float(lam1), "lam2": float(lam2),
-                    "U1": o.utility[0], "U2": o.utility[1],
-                    "W": o.welfare, "W_se": o.welfare_se,
-                    "jaccard": o.jaccard,
-                })
-        g = add_deviation_gains(pd.DataFrame(rows), [])
-        opt = g.loc[g.W.idxmax()]
-        nash = g[g.is_nash]
-        frames.append(g)
-        summaries.append({
-            "theta_private": float(theta),
-            "lam1_opt": opt.lam1, "lam2_opt": opt.lam2, "W_opt": opt.W,
-            "n_nash": len(nash),
-            "nash": ";".join(f"({r.lam1:g},{r.lam2:g})" for r in nash.itertuples()),
-            "W_public": g[(g.lam1 == 1) & (g.lam2 == 1)].iloc[0].W,
-            "W_private": g[(g.lam1 == 0) & (g.lam2 == 0)].iloc[0].W,
-        })
-        print(f"  theta_private={theta:.3f} done ({time.time() - start:.0f}s)")
+    with ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        futures = {pool.submit(run_shared_theta, (t, args, grid)): t for t in todo}
+        for n_done, fut in enumerate(as_completed(futures), 1):
+            theta = futures[fut]
+            g, summary = fut.result()
+            g.to_csv(parts / f"{tag(theta)}_grid.csv", index=False)
+            pd.DataFrame([summary]).to_csv(parts / f"{tag(theta)}_summary.csv", index=False)
+            print(f"  theta_private={theta:.3f} done ({n_done}/{len(todo)}, "
+                  f"{time.time() - start:.0f}s)", flush=True)
+    frames = [pd.read_csv(parts / f"{tag(t)}_grid.csv") for t in thetas]
+    summaries = [pd.read_csv(parts / f"{tag(t)}_summary.csv") for t in thetas]
     return frames, summaries
 
 
@@ -144,13 +168,13 @@ def main():
         args.theta_step = (args.theta_end - args.theta_start) / 2
     thetas = private_thetas(args)
     args.theta_private = [float(t) for t in thetas]
-    name = "exp1_video_shared" if args.shared else "exp1_video"
+    name = args.name or ("exp1_video_shared" if args.shared else "exp1_video")
     out = results_dir(name)
     save_config(out, args)
     if args.shared:
-        frames, summaries = run_shared(args, thetas)
+        frames, summaries = run_shared(args, thetas, out)
         save_csv(pd.concat(frames, ignore_index=True), out / "grid.csv")
-        save_csv(pd.DataFrame(summaries), out / "summary.csv")
+        save_csv(pd.concat(summaries, ignore_index=True), out / "summary.csv")
         return
 
     grid = lam_grid(args.lam_step).tolist()
