@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 all quick plots fig1
+.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 all quick plots fig1 exp2-recovery
 
 setup:
 	python3 -m venv .venv
@@ -39,3 +39,6 @@ quick:
 
 fig1:
 	$(PY) plotting/plot_fig1_welfare.py
+
+exp2-recovery:
+	$(PY) plotting/plot_exp2_recovery.py
