@@ -161,16 +161,9 @@ def main():
     gap = pct(df.W_opt) - pct(df.W_ne)
     se = 100 * df.W_se.to_numpy() / df.W_public.to_numpy()
     axG.fill_between(x, 0, se, color="0.85", lw=0, zorder=0, step="mid")
-    # Label the band where the difference is flat at zero, so it does not collide.
-    flat, best, run_start = gap < 0.02, (0, 0), 0
-    for i in range(len(x) + 1):
-        if i == len(x) or not flat[i]:
-            if i - run_start > best[1] - best[0]:
-                best = (run_start, i)
-            run_start = i + 1
-    x_label = x[(best[0] + best[1] - 1) // 2]
-    axG.text(x_label, se.mean() * 0.55, r"grey: 1 s.e. of $W$", fontsize=6.5,
-             color="0.35", ha="center", va="center")
+    # Label in the empty top-left corner (the shortfall is small at low accuracy).
+    axG.text(0.01, 0.97, r"grey band: 1 s.e. of $W$", transform=axG.transAxes, fontsize=6.5,
+             color="0.35", ha="left", va="top")
     axG.axhline(0, color=COLORS["public"], lw=0.6, zorder=1)
     axG.plot(x, gap, color="#0b0b0b", lw=1.2, drawstyle="steps-mid", zorder=3)
     axG.set_ylim(-0.03, max(gap.max(), se.max()) * 1.25)
@@ -184,9 +177,10 @@ def main():
     axD.axhline(0, color=COLORS["public"], lw=0.6, zorder=1)
     for sgn in (1, -1):
         axD.axhline(sgn * lam_step, color="0.6", lw=0.6, ls=":", zorder=1)
-    # Label the dotted line on the side the curve uses less, so they do not collide.
+    # Label in the half of the strip the curve uses less, away from the lines.
     side = -1 if (dlam > 0).sum() >= (dlam < 0).sum() else 1
-    axD.text(x[-1], side * lam_step, f"± one grid step ({lam_step:g})", fontsize=6.5, color="0.4",
+    axD.text(0.99, 0.04 if side < 0 else 0.96, f"dotted: ± one grid step ({lam_step:g})",
+             transform=axD.transAxes, fontsize=6.5, color="0.4",
              ha="right", va="bottom" if side < 0 else "top")
     axD.plot(x, dlam, color="#0b0b0b", lw=1.2, drawstyle="steps-mid", zorder=3)
     span = max(abs(dlam).max(), lam_step) * 1.35
