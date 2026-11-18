@@ -19,6 +19,7 @@ Firms blend a public ranking with their own private ranking, then hire. Extends 
 - `experiments/exp2_many_dms.py` — m up to 8, one shared `lam`. `sweep.csv`, `summary.csv`
 - `make exp2-fractions` — fixed hired fractions 10%, 20%, 50%, with `n=m*k/fraction`, m in {1,2,3,4,6,8}, k in {1,3}; writes separate CSVs and four chart matrices in `results/exp2_fixed_fraction/`. Rows are fractions; columns are k and accuracy settings. Colors identify m and legends include n. Uses the original fixed Mallows accuracies as n changes; this controls hiring fraction, not normalized ranking error. Custom runs: `.venv/bin/python experiments/exp2_many_dms.py --hire-fractions 0.1,0.2,0.5 --ms 1,2,3,4,6,8`, then `.venv/bin/python plotting/plot_exp2_fixed_fraction.py`. Fractions requiring noninteger pools are rejected rather than rounded.
 - `experiments/exp3_heterogeneous.py` — one less accurate firm (index 0). `results.csv`, `deltas.csv`. `delta_p = J(replaced) - J(with that firm)`
+- `experiments/exp4_blend_kendall.py` — two Mallows rankings, no hiring. Kendall tau to the true order on a `(θ₁, θ₂)` grid, at `λ = 0.5` and at the best `λ`. `grid.csv`, `summary.csv`. `make exp4`
 - `plotting/` — reads those csvs, writes `results/<exp>/figures/`
 - `tests/`
 

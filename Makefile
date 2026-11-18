@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 all quick plots
+.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 exp4 all quick plots
 
 setup:
 	python3 -m venv .venv
@@ -26,6 +26,9 @@ exp2-fractions:
 
 exp3:
 	$(PY) experiments/exp3_heterogeneous.py && $(PY) plotting/plot_exp3.py
+
+exp4:
+	$(PY) experiments/exp4_blend_kendall.py && $(PY) plotting/plot_exp4_blend_kendall.py
 
 all: exp0 exp1 exp2 exp3
 
