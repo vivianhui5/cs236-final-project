@@ -1,0 +1,159 @@
+% Replacement text checked against remote branch heads on 2026-11-19.
+% Experiments 1--3 figures: fig1-welfare, dcaf38171ea0d959b8eb0eea1c6df00a22e20f7f.
+% Experiment 0: main, e456eee38ae625c9ecf01e206076f8f94ede969d.
+% accuracy-testing (11f0b66) adds Experiment 4 but lacks the newer paper figures.
+% Adjust section/figure labels to match the manuscript.
+
+\section{Methodology}
+\label{sec:methodology}
+
+\paragraph{Shared hiring procedure.}
+We consider $m$ firms, each hiring $k$ candidates from a common pool of
+$n\geq mk$ candidates. Rankings are independent Mallows draws centered on
+the true skill order, with one public ranking shared by all firms and one
+private ranking per firm. We use the accuracy parameterization
+$\Pr(\pi)\propto(1+\theta)^{-d_K(\pi,\pi^*)}$, where $d_K$ is Kendall
+distance and larger $\theta$ indicates greater accuracy. Firm $j$ assigns
+candidate $i$ the score
+\[
+ S_j(i)=\lambda_j\pi^{(A)}[i]+(1-\lambda_j)\pi^{(j)}[i],
+\]
+and hires the lowest-scoring available candidate on each turn. Ties are
+broken uniformly at random. Turn order is a uniformly random permutation
+of a multiset containing $k$ turns per firm. Rankings, tie-breaks, and turn
+orders are held fixed across weight profiles within each simulated market.
+
+Except in the replication experiment, latent skills follow $N(0,1)$.
+Because hiring depends only on ranks, we evaluate hired candidates using
+their expected order statistics, estimated from 200,000 independent skill
+samples, rather than redrawing skills each hiring round. Firm utility is
+its expected total hired skill, and welfare $W$ is the sum of firm
+utilities. Writing $H$ for the hired set and $T_\ell$ for the true top
+$\ell=mk$ candidates, recall is
+$R=\mathbb{E}[|H\cap T_\ell|]/\ell$.
+The all-public baseline ($\boldsymbol{\lambda}=\mathbf{1}$) hires exactly
+the public ranking's top $\ell$ candidates.
+
+\subsection{Experiment 0: Replication of the Binary-Choice Benchmark.}
+We replicate the two-firm, three-candidate setting with one hire per firm
+and skills drawn from $\mathrm{Uniform}[0,1]$. Each firm chooses either
+the public ranking ($A$, $\lambda=1$) or its private ranking
+($H$, $\lambda=0$). We enumerate all ranking permutations to compute
+expected payoffs exactly, sweeping both accuracy parameters from $0$ to
+$4$ in steps of $0.04$. We classify the pure-strategy equilibria and
+identify settings where $(A,A)$ is an equilibrium but has lower welfare
+than $(H,H)$.
+
+\subsection{Experiment 1: Welfare and Strategic Weight Choice.}
+We fix $m=2$, $n=20$, $k=1$, and $\theta_{\mathrm{pub}}=1$.
+Both private rankings have accuracy
+$\theta_{\mathrm{priv}}\in\{0.10,0.145,\ldots,0.955\}$.
+For each accuracy level, we evaluate all weight pairs on
+$G_1^2$, where $G_1=\{0.30,0.31,\ldots,1\}$, using 100,000 hiring
+rounds. Underlying random draws are also coupled across accuracy levels.
+The all-private profile is evaluated separately.
+
+For the figure, we compare the welfare-maximizing shared weight with
+the symmetric Nash weight of the game after averaging payoffs over the
+two firm labels. Specifically,
+$\bar U(a,b)=[U_1(a,b)+U_2(b,a)]/2$, and a symmetric grid equilibrium
+satisfies $\bar U(\lambda,\lambda)\geq\bar U(a,\lambda)$ for every
+$a\in G_1$, up to numerical tolerance $10^{-12}$.
+If several weights satisfy this condition, we select the one with
+highest welfare; if none does, we report the weight with the smallest
+unilateral deviation gain. Both optimization and equilibrium checks
+are restricted to $G_1$; deviations below $0.30$ are not tested.
+
+\subsection{Experiment 2: Recovery as the Number of Firms Increases.}
+We vary $m\in\{1,2,3,4,6,8\}$, $k\in\{1,3\}$, and the hired fraction
+$f=mk/n\in\{0.1,0.2,0.5\}$, setting $n=mk/f$.
+Public accuracy is $\theta_{\mathrm{pub}}=3/7\approx0.43$, and private
+accuracy is either $1/4$ or $1/9$ for every firm.
+Using 5,000 hiring rounds per configuration, we evaluate shared weights
+$\lambda\in G_2=\{0,0.05,\ldots,1\}$.
+We maximize recall and welfare separately over these shared profiles.
+To compare configurations, we report the fractions of the all-public
+recall and welfare shortfalls recovered:
+\[
+ \frac{\max_{\lambda\in G_2}R(\lambda)-R(1)}{1-R(1)},
+ \qquad
+ \frac{\max_{\lambda\in G_2}W(\lambda)-W(1)}{W_{\max}-W(1)},
+\]
+where $W_{\max}$ is the expected total skill of the true top $mk$.
+For the heatmaps, we use $k=1$, $f=0.2$, and
+$\theta_{\mathrm{priv}}=0.25$. The equilibrium markers use the script's
+check of whether firm~1 can profitably deviate from a shared profile.
+Among profiles passing this check we select the highest-welfare one;
+if none passes, we select the smallest-deviation-gain profile.
+This finite-sample check does not separately verify every firm's
+deviation incentives.
+
+\subsection{Experiment 3: Robustness to an Inaccurate Firm.}
+We fix $n=50$, $k=1$, and $\theta_{\mathrm{pub}}=3/7$, and vary
+$m\in\{2,3,4,6,8\}$. Firm~1 has private accuracy
+$\theta_1=1/19\approx0.053$, while the remaining firms have accuracy
+$1/4$. We compare equal weights
+$\lambda\in\{0,0.25,0.5,0.75,1\}$ with firm-specific weights chosen
+by sequential best responses on $G_2$. Starting from all-public,
+firms update in fixed label order, adopting a utility-maximizing weight
+only if it strictly improves their estimated utility. Tied best responses
+favor the smaller weight. We stop after a full pass without changes or
+ten passes through all firms.
+
+Each configuration uses 5,000 hiring rounds. We repeat both schemes after
+increasing firm~1's private accuracy to $1/4$, regenerating its ranking
+from the same underlying uniforms and keeping all other draws fixed.
+Best-response dynamics restart from all-public in each condition.
+We measure harm as $R_{\mathrm{replaced}}-R_{\mathrm{noisy}}$;
+for firm-specific weights this includes the response of all firms'
+weights to the accuracy change. Weight selection and evaluation use the
+same simulation draws. We retain outcomes that reach the ten-pass limit
+without settling and mark them in the figure.
+
+% Insert each caption in the corresponding existing figure environment.
+
+% Experiment 0: equilibrium_regions.pdf/png
+% \caption{Binary-choice benchmark. Colors identify pure-strategy
+% equilibrium regions; hatching marks settings where all-public is an
+% equilibrium but yields lower welfare than all-private. Dashed curves
+% mark indifference against a private-ranking user ($H^*$) and a
+% public-ranking user ($A^*$).}
+
+% Experiment 1: exp1_video_shared_precise/figures/fig1_welfare.pdf
+% \caption{Welfare and strategic blending as private accuracy increases.
+% (a) Welfare relative to all-public, with a broken vertical axis for
+% all-private; the lower strip shows the optimal blend's welfare advantage
+% over the reported equilibrium profile. (b) Corresponding shared weights;
+% the lower strip shows $\lambda^{\mathrm{NE}}-\lambda^{\mathrm{opt}}$.
+% The gray band is one standard error of all-public welfare, expressed
+% relative to its mean, not a confidence interval for the welfare gap.
+% Dotted lines mark one weight-grid step.}
+
+% Experiment 2: recovery_heatmaps.pdf (central k=1, f=0.2 configuration)
+% \caption{Shared blending as the number of firms increases.
+% (a) Recall gain over all-public, in percentage points.
+% (b) Fraction of the all-public welfare shortfall recovered.
+% Stars mark the best shared weight for each panel's metric.
+% White circles mark profiles passing the unilateral-deviation check;
+% gray circles mark the smallest-gain approximation when none passes.
+% The color scale saturates at the negative limit where indicated.}
+
+% Experiment 2 alternative: recovery_main.pdf (full configuration sweep)
+% \caption{Recovery and welfare across market sizes.
+% (a) Fraction of the public ranking's recall shortfall recovered.
+% (b) Fraction of its welfare shortfall recovered.
+% (c) Recall for $k=1$, $f=0.2$, and private accuracy $0.25$.
+% (d) Recall-maximizing shared weight.
+% In (a), (b), and (d), lines average over hiring fractions and bands
+% show their range; bands do not represent sampling uncertainty.}
+
+% Experiment 3: harm_main.pdf
+% \caption{Robustness to one inaccurate firm.
+% (a) Recall gain over all-public with the noisy firm present;
+% all-private, at approximately $-24$ to $-10$ percentage points, is
+% omitted for scale. (b) Recall lost relative to the condition with
+% firm~1's private accuracy restored. Both panels use percentage points.
+% (c) Firm-specific weights with the noisy ranking (left columns) and
+% restored accuracy (right columns). Diamonds identify firm~1;
+% circles identify the other firms.
+% $\dagger$ marks dynamics that did not settle within ten passes.}
