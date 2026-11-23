@@ -8,7 +8,7 @@ import pandas as pd
 
 from monoculture import Market, lam_grid
 from monoculture.analysis import add_deviation_gains
-from monoculture.io import floats, ints, results_dir, save_config, save_csv, strs
+from monoculture.io import experiment_name, floats, ints, results_dir, save_config, save_csv, strs
 
 CONFIG_COLS = ["values", "k", "theta_public", "theta_private"]
 
@@ -25,6 +25,7 @@ def parse_args():
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--allow-private-better", action="store_true")
+    p.add_argument("--ranking", choices=["mallows", "rum"], default="mallows")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -60,7 +61,7 @@ def main():
     args = parse_args()
     if args.quick:
         args.trials, args.lam_step, args.ks, args.values = 2_000, 0.25, [1], ["gaussian"]
-    out = results_dir("exp1_two_dms")
+    out = results_dir(experiment_name("exp1_two_dms", args.ranking))
     save_config(out, args)
     grid = lam_grid(args.lam_step)
 
@@ -72,7 +73,9 @@ def main():
         if theta_p >= theta_a and not args.allow_private_better:
             continue
         cfg = dict(values=values, k=k, theta_public=theta_a, theta_private=theta_p)
-        market = Market(args.n, k, theta_a, [theta_p, theta_p], values, args.trials, args.seed)
+        market = Market(
+            args.n, k, theta_a, [theta_p, theta_p], values, args.trials, args.seed, ranking=args.ranking,
+        )
         rows = []
         for lam1, lam2 in itertools.product(grid, grid):
             o = market.evaluate([lam1, lam2])

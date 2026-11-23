@@ -7,8 +7,10 @@ import numpy as np
 import pandas as pd
 
 from monoculture.game import lam_grid
-from monoculture.io import results_dir, save_config, save_csv
+from monoculture.io import experiment_name, results_dir, save_config, save_csv
 from monoculture.mallows import kendall_tau_distance, sample_mallows
+from monoculture.rum import sample_rum
+from monoculture.values import distribution_scale, expected_order_statistics
 
 _SCORE_SCALE = 1_000_000
 
@@ -22,6 +24,8 @@ def parse_args():
     p.add_argument("--lam-step", type=float, default=0.01)
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--ranking", choices=["mallows", "rum"], default="mallows")
+    p.add_argument("--values", default="gaussian", help="latent skills for the Gaussian RUM")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -72,7 +76,7 @@ def main():
     if args.quick:
         args.trials, args.theta_step, args.lam_step = 1_000, 0.5, 0.25
         args.theta_min, args.theta_max = 0.5, 2.0
-    out = results_dir("exp4_blend_kendall")
+    out = results_dir(experiment_name("exp4_blend_kendall", args.ranking))
     save_config(out, args)
 
     thetas = lin_grid(args.theta_min, args.theta_max, args.theta_step)
@@ -81,13 +85,23 @@ def main():
     i_eq = int(np.argmin(np.abs(lams - lam_eq)))
 
     rng = np.random.default_rng(args.seed)
-    # One uniform matrix per ranking, shared across thetas, as in Market.with_private_theta.
-    # The two rankings stay independent, including on the diagonal.
-    u1 = rng.random((args.trials, args.n))
-    u2 = rng.random((args.trials, args.n))
-    tie = rng.permuted(np.tile(np.arange(args.n), (args.trials, 1)), axis=1)
-    pos1 = {float(th): sample_mallows(float(th), u1) for th in thetas}
-    pos2 = {float(th): sample_mallows(float(th), u2) for th in thetas}
+    if args.ranking == "rum":
+        # One noise matrix per ranking, shared across thetas, as in Market.with_private_theta.
+        z1 = rng.standard_normal((args.trials, args.n))
+        z2 = rng.standard_normal((args.trials, args.n))
+        tie = rng.permuted(np.tile(np.arange(args.n), (args.trials, 1)), axis=1)
+        latent = expected_order_statistics(args.values, args.n)
+        scale = distribution_scale(args.values)
+        pos1 = {float(th): sample_rum(float(th), z1, latent, scale) for th in thetas}
+        pos2 = {float(th): sample_rum(float(th), z2, latent, scale) for th in thetas}
+    else:
+        # One uniform matrix per ranking, shared across thetas, as in Market.with_private_theta.
+        # The two rankings stay independent, including on the diagonal.
+        u1 = rng.random((args.trials, args.n))
+        u2 = rng.random((args.trials, args.n))
+        tie = rng.permuted(np.tile(np.arange(args.n), (args.trials, 1)), axis=1)
+        pos1 = {float(th): sample_mallows(float(th), u1) for th in thetas}
+        pos2 = {float(th): sample_mallows(float(th), u2) for th in thetas}
     tau1 = {th: kendall_tau_distance(pos) for th, pos in pos1.items()}
     tau2 = {th: kendall_tau_distance(pos) for th, pos in pos2.items()}
 

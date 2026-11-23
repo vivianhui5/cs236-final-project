@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from monoculture import Market, best_response_dynamics, lam_grid
-from monoculture.io import floats, ints, results_dir, save_config, save_csv
+from monoculture.io import experiment_name, floats, ints, results_dir, save_config, save_csv
 
 P = 0
 
@@ -27,6 +27,7 @@ def parse_args():
     p.add_argument("--max-rounds", type=int, default=10)
     p.add_argument("--trials", type=int, default=5_000)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--ranking", choices=["mallows", "rum"], default="mallows")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -49,7 +50,7 @@ def main():
     args = parse_args()
     if args.quick:
         args.trials, args.lam_step, args.ms, args.max_rounds = 1_000, 0.25, [2, 4], 4
-    out = results_dir("exp3_heterogeneous")
+    out = results_dir(experiment_name("exp3_heterogeneous", args.ranking))
     save_config(out, args)
     grid = lam_grid(args.lam_step)
 
@@ -63,7 +64,7 @@ def main():
         markets = {
             "with_p": Market(args.n, args.k, args.theta_public,
                              [theta_noisy] + [args.theta_base] * (m - 1),
-                             args.values, args.trials, args.seed),
+                             args.values, args.trials, args.seed, ranking=args.ranking),
         }
         markets["replaced"] = markets["with_p"].with_private_theta(P, args.theta_base)
 

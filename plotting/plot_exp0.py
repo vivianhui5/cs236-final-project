@@ -1,9 +1,9 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from common import facet_grid, load, save
+from common import choose_exp, facet_grid, load, save
 
-EXP = "exp0_replicate_kr"
+EXP = choose_exp("exp0_replicate_kr")
 # sampled from K&R fig 3
 COLORS = {"AA": "#d2e4cc", "AH": "#929fd8", "HH": "#ecb2b1", "AA+HH": "#f2d98a", "harm": "#7f7f7f"}
 

@@ -1,0 +1,12 @@
+{
+  "n": 3,
+  "theta_max": 4.0,
+  "grid": 100,
+  "values": "uniform",
+  "method": "exact",
+  "trials": 100000,
+  "seed": 0,
+  "ranking": "rum",
+  "quick": false,
+  "timestamp": "2026-11-23 12:43:37"
+}

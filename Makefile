@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 exp4 all quick plots fig1 exp2-recovery
+.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 exp4 all quick plots fig1 exp2-recovery rum
 
 setup:
 	python3 -m venv .venv
@@ -45,3 +45,11 @@ fig1:
 
 exp2-recovery:
 	$(PY) plotting/plot_exp2_recovery.py
+
+rum:
+	$(PY) experiments/exp0_replicate_kr.py --ranking rum && $(PY) plotting/plot_exp0.py exp0_replicate_kr_rum
+	$(PY) experiments/exp1_two_dms.py --ranking rum && $(PY) plotting/plot_exp1.py exp1_two_dms_rum
+	$(PY) experiments/exp1_video.py --ranking rum && $(PY) plotting/plot_exp1_video.py exp1_video_rum
+	$(PY) experiments/exp2_many_dms.py --ranking rum && $(PY) plotting/plot_exp2.py exp2_many_dms_rum
+	$(PY) experiments/exp3_heterogeneous.py --ranking rum && $(PY) plotting/plot_exp3.py exp3_heterogeneous_rum
+	$(PY) experiments/exp4_blend_kendall.py --ranking rum && $(PY) plotting/plot_exp4_blend_kendall.py exp4_blend_kendall_rum

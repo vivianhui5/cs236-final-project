@@ -1,9 +1,9 @@
 import numpy as np
 
-from common import facet_grid, fmt_theta, load, save
+from common import choose_exp, facet_grid, fmt_theta, load, save
 from monoculture.analysis import best_response_curves
 
-EXP = "exp1_two_dms"
+EXP = choose_exp("exp1_two_dms")
 
 
 def heatmaps(grid):

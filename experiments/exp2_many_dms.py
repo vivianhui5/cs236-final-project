@@ -8,7 +8,7 @@ import time
 import pandas as pd
 
 from monoculture import Market, best_response, lam_grid
-from monoculture.io import floats, ints, results_dir, save_config, save_csv, strs
+from monoculture.io import experiment_name, floats, ints, results_dir, save_config, save_csv, strs
 
 
 def parse_args():
@@ -24,6 +24,7 @@ def parse_args():
     p.add_argument("--lam-step", type=float, default=0.05)
     p.add_argument("--trials", type=int, default=5_000)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--ranking", choices=["mallows", "rum"], default="mallows")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -38,7 +39,8 @@ def main():
         for f, m, k in itertools.product(args.hire_fractions, args.ms, args.ks):
             if not math.isclose(m * k / f, round(m * k / f), rel_tol=0, abs_tol=1e-9):
                 raise SystemExit(f"fraction {f} requires a noninteger pool for m={m}, k={k}")
-    out = results_dir("exp2_fixed_fraction" if args.hire_fractions is not None else "exp2_many_dms")
+    base = "exp2_fixed_fraction" if args.hire_fractions is not None else "exp2_many_dms"
+    out = results_dir(experiment_name(base, args.ranking))
     save_config(out, args)
     grid = lam_grid(args.lam_step)
 
@@ -55,7 +57,7 @@ def main():
         cfg = dict(values=values, m=m, k=k, theta_public=theta_a, theta_private=theta_p)
         if fraction is not None:
             cfg.update(n=n, hire_fraction=fraction)
-        market = Market(n, k, theta_a, [theta_p] * m, values, args.trials, args.seed)
+        market = Market(n, k, theta_a, [theta_p] * m, values, args.trials, args.seed, ranking=args.ranking)
         public = market.public_baseline()
         rows = []
         for lam in grid:

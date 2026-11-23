@@ -6,6 +6,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = REPO_ROOT / "results"
 
 
+def experiment_name(base, ranking):
+    # Mallows keeps the historical directory. Other rankings get a suffix.
+    if ranking == "mallows":
+        return base
+    if ranking != "rum":
+        raise ValueError(f"ranking must be mallows or rum, got {ranking!r}")
+    return f"{base}_{ranking}"
+
+
 def results_dir(name):
     path = RESULTS_DIR / name
     (path / "figures").mkdir(parents=True, exist_ok=True)

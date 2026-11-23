@@ -5,6 +5,23 @@ import numpy as np
 
 VALUE_DISTRIBUTIONS = ("uniform", "gaussian", "exponential", "pareto", "linear")
 
+# IQR of N(0, 1). Used only to put the infinite-variance Pareto on a comparable scale.
+_NORMAL_IQR = 1.3489795003921634
+
+
+def distribution_scale(dist):
+    # Scale of one skill draw, in skill units. Gaussian RUM noise is this wide at θ = 1.
+    if dist == "gaussian" or dist == "exponential":
+        return 1.0
+    if dist == "uniform" or dist == "linear":
+        return 1.0 / np.sqrt(12.0)
+    if dist == "pareto":
+        # numpy pareto(2) is Lomax(shape=2), which has no variance. Use its IQR
+        # in units of a standard normal's IQR. The +1 shift in the sampler does not change it.
+        quantile = lambda p: (1.0 - p) ** -0.5 - 1.0
+        return (quantile(0.75) - quantile(0.25)) / _NORMAL_IQR
+    raise ValueError(f"unknown value distribution {dist!r}; choose from {VALUE_DISTRIBUTIONS}")
+
 
 def expected_order_statistics(dist, n, n_samples=200_000, seed=0):
     # ev[r] = E[value of the (r+1)th best of n]

@@ -12,7 +12,7 @@ import pandas as pd
 
 from monoculture import Market, lam_grid
 from monoculture.analysis import add_deviation_gains
-from monoculture.io import results_dir, save_config, save_csv
+from monoculture.io import experiment_name, results_dir, save_config, save_csv
 
 
 def parse_args():
@@ -34,7 +34,8 @@ def parse_args():
     p.add_argument("--shared", action="store_true",
                    help="one set of trials; skills are expected normals, not redrawn")
     p.add_argument("--quick", action="store_true")
-    p.add_argument("--name", default=None, help="results subdirectory; defaults to exp1_video[_shared]")
+    p.add_argument("--ranking", choices=["mallows", "rum"], default="mallows")
+    p.add_argument("--name", default=None, help="results subdirectory; defaults to exp1_video[_shared][_rum]")
     return p.parse_args()
 
 
@@ -68,16 +69,16 @@ def cell_seed(base, theta, lam1, lam2):
 
 
 def run_theta(job):
-    theta, n, k, theta_public, trials, grid, base_seed = job
+    theta, n, k, theta_public, trials, grid, base_seed, ranking = job
     rows = []
     for lam1 in grid:
         for lam2 in grid:
             # New skills and new rankings for this weight pair. Skills are 20
-            # normal draws, sorted so index 0 is the best; rankings are Mallows
-            # noise around that order.
+            # normal draws, sorted so index 0 is the best; rankings are noise
+            # around that order (Mallows, or Gaussian RUM).
             market = Market(
                 n, k, theta_public, [float(theta), float(theta)], "gaussian", trials,
-                cell_seed(base_seed, theta, lam1, lam2), resample_values=True,
+                cell_seed(base_seed, theta, lam1, lam2), resample_values=True, ranking=ranking,
             )
             o = market.evaluate([lam1, lam2])
             rows.append({
@@ -108,7 +109,7 @@ def run_shared_theta(job):
     theta, args, grid = job
     market = Market(
         args.n, args.k, args.theta_public, [float(theta), float(theta)],
-        "gaussian", args.trials, args.seed, cache_mb=args.cache_mb,
+        "gaussian", args.trials, args.seed, cache_mb=args.cache_mb, ranking=args.ranking,
     )
     rows = []
     for lam1 in grid:
@@ -169,6 +170,8 @@ def main():
     thetas = private_thetas(args)
     args.theta_private = [float(t) for t in thetas]
     name = args.name or ("exp1_video_shared" if args.shared else "exp1_video")
+    if args.name is None:
+        name = experiment_name(name, args.ranking)
     out = results_dir(name)
     save_config(out, args)
     if args.shared:
@@ -179,7 +182,7 @@ def main():
 
     grid = lam_grid(args.lam_step).tolist()
     jobs = [
-        (theta, args.n, args.k, args.theta_public, args.trials, grid, args.seed)
+        (theta, args.n, args.k, args.theta_public, args.trials, grid, args.seed, args.ranking)
         for theta in thetas
     ]
 

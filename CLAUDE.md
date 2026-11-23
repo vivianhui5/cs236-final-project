@@ -19,6 +19,7 @@ An LLM-leaderboard version of the same question (public leaderboard vs private e
 - `n` candidates, indexed `0 .. n-1` in true order. Index 0 is the best. `m` firms each hire `k` candidates. Require `n >= m*k`. `ell = m*k` is the number of hires and the size of the "true top" set.
 - Candidate values are i.i.d. from `--values`. Experiment scripts default to standard `gaussian`. Other options: `uniform` on [0, 1], `exponential` rate 1, `pareto` shape 2 (shifted to min 1), or deterministic `linear` from 1 down to 0. The Mallows model only uses the order, so utilities use the expected order statistics of that distribution (`src/monoculture/values.py`). Same expectation as redrawing values every trial, lower variance. Do not "fix" this by sampling values inside the loop.
 - A ranking is a Mallows draw centered on the true order, parameterized by accuracy `theta >= 0` as in K&R. Larger theta is closer to the true ranking. `theta = 0` is uniform over permutations. `theta = inf` is the true ranking. K&R write `Pr[pi] ∝ phi ** (-kendall_tau)` with `phi = 1 + theta > 1`. The sampler inserts with dispersion `1 / (1 + theta)`. The public ranking has `theta_public`. Firm `j` has `theta_private[j]`. The proposal assumes the public ranking is more accurate (`theta_public > theta_private`).
+- `--ranking rum` replaces that draw with a Gaussian random utility model and keeps the same accuracy parameter. Candidate `i` with latent skill `v_i` is scored `y_i = theta * v_i / s + ε_i`, `ε_i ~ N(0, 1)`, and the ranking is the order of `y` (higher is better). `s` is the scale of one skill draw: 1 for gaussian and exponential, `1/√12` for uniform and linear, and the Lomax(2) interquartile range divided by the standard-normal interquartile range for pareto. `theta = 0` is a uniform ranking. `theta = inf` is the true order of `v`. The same standard normals are reused when theta changes. Runs write `results/<name>_rum/` and leave the Mallows CSVs in place.
 - Stored rankings are position arrays. `pos[t, i]` is the rank of candidate `i` in trial `t`, and 0 means ranked first. `pos[t, 0] == 0` means the true best candidate is ranked first. It is not a list of candidates in ranked order. `np.argsort(pos, axis=1)` turns it into that list.
 - Firm `j` scores candidate `i` by `S_j(i) = lam_j * pi_A[i] + (1 - lam_j) * pi_j[i]`. Lower score is better. **`lam` is the weight on the public ranking.** `lam = 1` is "follow the public ranking." `lam = 0` is "follow my private ranking." The proposal's prose sometimes says the opposite. The formula and this code are the source of truth. A scalar `lam` passed to `Market.evaluate` is broadcast to every firm.
 - Ties in `S` are broken by a fresh random permutation per firm per trial. The integer sort key is `round(score * 1e6) * n + tiebreak`. On the 0.05 and 0.01 lambda grids the score gaps are much larger than `1e-6`, so this does not merge distinct scores.
@@ -28,7 +29,7 @@ An LLM-leaderboard version of the same question (public leaderboard vs private e
 
 ## Randomness and equilibria
 
-`Market` draws rankings, tie-breaks, and the pick order once, in `__init__`. Every lambda profile is then scored on those same draws. Comparisons like `W(lam) - W(1)` are not swamped by Monte Carlo noise. Pass the same `seed` to recreate a market. `with_private_theta(j, theta)` copies the market and redraws firm `j`'s private ranking from the same underlying uniforms, so two accuracy levels stay coupled. Experiment 1-video uses this so the heatmap moves instead of flickering. The copy resets its own score cache. Do not share the spent cache budget across copies.
+`Market` draws rankings, tie-breaks, and the pick order once, in `__init__`. Every lambda profile is then scored on those same draws. Comparisons like `W(lam) - W(1)` are not swamped by Monte Carlo noise. Pass the same `seed` to recreate a market. `with_private_theta(j, theta)` copies the market and redraws firm `j`'s private ranking from the same underlying draws (Mallows uniforms, or standard normals for the Gaussian RUM), so two accuracy levels stay coupled. Experiment 1-video uses this so the heatmap moves instead of flickering. The copy resets its own score cache. Do not share the spent cache budget across copies.
 
 Equilibria are on the lambda grid (`--lam-step`, default 0.05). A profile is Nash when neither firm can strictly raise its own utility by moving to another grid point (`gain1 <= 0` and `gain2 <= 0` in `analysis.add_deviation_gains`). A reported gain smaller than `U_se` is a tie, not a real deviation. `best_response_dynamics` walks firms in order and moves a firm only when the move strictly helps. `converged` in experiment 3 says whether that walk stopped within `--max-rounds`. It is not a proof that the profile is the only equilibrium.
 
@@ -36,6 +37,7 @@ Equilibria are on the lambda grid (`--lam-step`, default 0.05). A profile is Nas
 
 ```
 src/monoculture/mallows.py    sampler and Kendall tau, in accuracy theta
+src/monoculture/rum.py        Gaussian random utility rankings, same accuracy theta
 src/monoculture/values.py     expected order statistics
 src/monoculture/market.py     Market, hiring, welfare, Jaccard
 src/monoculture/game.py       lam_grid, best_response, best_response_dynamics
@@ -89,6 +91,8 @@ make exp1          # ~1 min
 make exp1-video    # independent trials per cell, writes the gif
 make exp2          # ~2 min
 make exp3          # ~1 min
+make exp4          # ~15 min
+make rum           # experiments 0–4 and the exp1 video, Gaussian RUM, results/<name>_rum
 make quick         # tiny versions of exp0-3 only, overwrites their CSVs
 ```
 

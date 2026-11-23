@@ -1,6 +1,6 @@
-from common import facet_grid, fmt_theta, load, save
+from common import choose_exp, facet_grid, fmt_theta, load, save
 
-EXP = "exp3_heterogeneous"
+EXP = choose_exp("exp3_heterogeneous")
 
 
 def label(scheme, lam):

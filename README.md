@@ -3,7 +3,7 @@
 Firms blend a public ranking with their own private ranking, then hire. Extends Kleinberg & Raghavan, *Algorithmic Monoculture and Social Welfare* (2021).
 
 - n candidates, index 0 is best. Experiments use standard normal skills. Other options: `uniform`, `exponential`, `pareto`, `linear`
-- Rankings are Mallows with accuracy `theta`, as in K&R. Larger `theta` is closer to the true ranking. `theta = 0` is a uniform permutation
+- Rankings are Mallows with accuracy `theta`, as in K&R. Larger `theta` is closer to the true ranking. `theta = 0` is a uniform permutation. `--ranking rum` uses a Gaussian random utility model instead: `y = theta * skill / scale + N(0, 1)`, same accuracy direction, and writes `results/<name>_rum/`. `make rum` reruns every experiment that way
 - Score: `S = lam * public_rank + (1 - lam) * private_rank` (lower is better). `lam = 1` is all public, `lam = 0` is all private
 - Ties broken at random. Pick order is a random shuffle of k copies of each firm, e.g. `112212122112`
 - `W` = total value hired. Jaccard = overlap of the hired set with the true top `m*k`, vs the public ranking's own top `m*k`

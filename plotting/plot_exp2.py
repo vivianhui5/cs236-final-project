@@ -1,6 +1,6 @@
-from common import facet_grid, fmt_theta, load, save
+from common import choose_exp, facet_grid, fmt_theta, load, save
 
-EXP = "exp2_many_dms"
+EXP = choose_exp("exp2_many_dms")
 
 
 def sweeps(sweep):

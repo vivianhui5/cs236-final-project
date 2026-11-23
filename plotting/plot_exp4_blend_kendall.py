@@ -12,7 +12,7 @@ from matplotlib.colors import ListedColormap, TwoSlopeNorm
 
 load, save = common.load, common.save
 
-EXP = "exp4_blend_kendall"
+EXP = common.choose_exp("exp4_blend_kendall")
 
 
 def _square(summary, column):
