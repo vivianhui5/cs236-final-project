@@ -1,0 +1,11 @@
+{
+  "n": 20,
+  "theta_min": 0.1,
+  "theta_max": 2.0,
+  "theta_step": 0.1,
+  "lam_step": 0.01,
+  "trials": 10000,
+  "seed": 0,
+  "quick": false,
+  "timestamp": "2026-11-17 17:01:18"
+}
