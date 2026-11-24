@@ -1,32 +1,67 @@
-# cs236 final project
+# Blending public and private rankings
 
-Firms blend a public ranking with their own private ranking, then hire. Extends Kleinberg & Raghavan, *Algorithmic Monoculture and Social Welfare* (2021).
+Firms hire from one pool. Every candidate has a latent skill that is worth the same to every firm. Each firm sees a shared public ranking and its own noisier private ranking, and chooses how to blend them.
 
-- n candidates, index 0 is best. Experiments use standard normal skills. Other options: `uniform`, `exponential`, `pareto`, `linear`
-- Rankings are Mallows with accuracy `theta`, as in K&R. Larger `theta` is closer to the true ranking. `theta = 0` is a uniform permutation
-- Score: `S = lam * public_rank + (1 - lam) * private_rank` (lower is better). `lam = 1` is all public, `lam = 0` is all private
-- Ties broken at random. Pick order is a random shuffle of k copies of each firm, e.g. `112212122112`
-- `W` = total value hired. Jaccard = overlap of the hired set with the true top `m*k`, vs the public ranking's own top `m*k`
-- Utilities use expected order stats (same mean as resampling values, less noise)
-- One `Market` draws rankings once, so every `lam` is scored on the same draws
+This extends Kleinberg and Raghavan, *Algorithmic Monoculture and Social Welfare* (PNAS 2021). In that paper each firm uses the public ranking or its private ranking. Here each firm picks a weight on the public ranking. Rankings are Mallows draws. The weight is chosen from the exact set of blend behaviors, not from a uniform grid.
 
-## layout
+## Model
 
-- `src/monoculture/` — Mallows sampler, values, hiring, best response
-- `experiments/exp0_replicate_kr.py` — K&R fig 3, algorithm vs human, exact by default (uniform values, `n = 3`). `results/exp0_replicate_kr/equilibria.csv`
-- `experiments/exp1_two_dms.py` — m = 2, full `(lam1, lam2)` grid. `grid.csv`, `summary.csv`
-- `experiments/exp1_video.py` — same grid while private accuracy rises from about 0.111 to 1. `heatmap.gif`
-- `experiments/exp2_many_dms.py` — m up to 8, one shared `lam`. `sweep.csv`, `summary.csv`
-- `make exp2-fractions` — fixed hired fractions 10%, 20%, 50%, with `n=m*k/fraction`, m in {1,2,3,4,6,8}, k in {1,3}; writes separate CSVs and four chart matrices in `results/exp2_fixed_fraction/`. Rows are fractions; columns are k and accuracy settings. Colors identify m and legends include n. Uses the original fixed Mallows accuracies as n changes; this controls hiring fraction, not normalized ranking error. Custom runs: `.venv/bin/python experiments/exp2_many_dms.py --hire-fractions 0.1,0.2,0.5 --ms 1,2,3,4,6,8`, then `.venv/bin/python plotting/plot_exp2_fixed_fraction.py`. Fractions requiring noninteger pools are rejected rather than rounded.
-- `experiments/exp3_heterogeneous.py` — one less accurate firm (index 0). `results.csv`, `deltas.csv`. `delta_p = J(replaced) - J(with that firm)`
-- `experiments/exp4_blend_kendall.py` — two Mallows rankings, no hiring. Kendall tau to the true order on a `(θ₁, θ₂)` grid, at `λ = 0.5` and at the best `λ`. `grid.csv`, `summary.csv`. `make exp4`
-- `plotting/` — reads those csvs, writes `results/<exp>/figures/`
-- `tests/`
+- `n` candidates, indexed `0 .. n-1` in true order. Index 0 is best. `m` firms each hire `k` candidates, with `n >= m*k`. `ell = m*k` is the number of hires.
+- Skills are i.i.d. Standard normal is the default. Utilities use the expected order statistics of the chosen distribution (`src/monoculture/values.py`), which has the same mean as redrawing skills every trial.
+- A ranking is a Mallows draw centered on the true order, with accuracy `theta >= 0`. Larger `theta` is closer to the truth. `theta = 0` is a uniform permutation. `theta = inf` is the true ranking.
+- Stored rankings are position arrays. `pos[t, i]` is the rank of candidate `i` in trial `t`. Rank 0 is first. `np.argsort(pos, axis=1)` lists candidates in ranked order.
+- Firm `j` scores candidate `i` by `S_j(i) = lam_j * public_rank[i] + (1 - lam_j) * private_rank[i]`. Lower is better. **`lam` is the weight on the public ranking.** `lam = 1` is all public. `lam = 0` is all private.
+- The distinct behaviors of that score are finite. Breakpoints are `x / (x + y)` for ranks `x, y` in `1 .. n-1`. Actions are `0`, `1`, one midpoint per open interval, and each breakpoint (`src/monoculture/game.py`).
+- Ties are broken by a fresh random permutation per firm per trial. On its turn a firm hires its best-scored remaining candidate. Pick order is one shuffle of `k` copies of each firm.
+- `W` is total value hired. `efficiency = W / W_max`, where `W_max` is the value of hiring the true top `ell`. Recall is the share of that true top set that gets hired, `overlap / ell`.
+- One `Market` draws rankings, tie-breaks, and the pick order once. Every weight profile is scored on those same draws.
+- Nash means exact Nash. Only where none exists is an epsilon-Nash reported instead (no deviation gains more than one standard error), and the outputs say which.
 
-## run
+## Experiments
 
-- `make setup` — venv + install
-- `make test`
-- `make exp0` (~1 s), `make exp1` (~1 min), `make exp1-video`, `make exp2` (~2 min), `make exp3` (~1 min)
-- `make all`, `make quick`, `make plots`
-- `python experiments/exp1_two_dms.py --help` for flags. Each run writes `results/<exp>/config.json`
+All four use Mallows rankings and the exact lambda actions. Each run writes `results/<name>/config.json` next to its CSVs. Plot scripts only read those CSVs.
+
+| | Question | Default run | Outputs |
+|---|---|---|---|
+| exp1 | Two firms. Does a blend beat both corners, and is the welfare-best blend a Nash equilibrium? | `n=10`, `k=1`, `theta_public=1`, `theta_private` from 0.5 to 1.0 by 0.01, 10k trials | `results/exp1/summary.csv`; figures `welfare.png`, `summary.png`, `heatmaps.png`. `grid.csv` is not in git (about 200 MB) and only the heatmaps need it. |
+| exp2 | Many firms, one shared weight, hired fraction fixed at 20%. Is the welfare-best shared weight a symmetric Nash? | `m` in {1, 2, 3, 4, 6, 8}, `k=1`, `theta_public=1`, `theta_private=0.5`, 5k trials | `results/exp2/{sweep,probes,summary}.csv`; figure `heatmaps.png` |
+| exp3 | One firm has a much noisier private ranking. How much recall does it cost, with equal weights vs best responses? | `n=50`, `k=1`, `m` in {2, 3, 4, 6, 8}, `theta_public=1`, `theta_base=0.5`, `theta_noisy=0.05`, 5k trials | `results/exp3/{results,deltas,trace}.csv`; figure `harm.png` |
+| exp4 | No hiring. Does blending two Mallows rankings reduce Kendall-tau distance to the truth? | `n=10`, `theta` from 0.1 to 2.0 by 0.1, 10k trials | `results/exp4/{grid,summary}.csv`; figure `blend.png` |
+
+exp3 compares equal weights with best-response dynamics on the exact actions. Each scheme is run twice on coupled markets: `with_p` (firm 0 keeps the noisy ranking) and `replaced` (firm 0's ranking is redrawn at `theta_base`). `delta_p = recall(replaced) - recall(with_p)`. Positive means the noisy firm lowered recall.
+
+## Layout
+
+```
+src/monoculture/     Mallows sampler, values, hiring, exact lambda actions
+experiments/         one script per experiment; writes results/<name>/*.csv
+plotting/            reads those CSVs; writes results/<name>/figures/*.png
+plotting/style.py    the shared look of every figure: fonts, colors, labels
+tests/
+```
+
+## Run
+
+From the repo root, with the venv Python so `monoculture` imports. With `make` (macOS, Linux):
+
+```bash
+make setup
+make test
+make exp1    # regenerates the two-firm grid, then the figures
+make exp2
+make exp3
+make exp4
+make plots   # redraws figures from the CSVs already in results/
+```
+
+Without `make` (Windows), run the same steps directly:
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev]"
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/python experiments/exp1.py
+.venv/Scripts/python plotting/plot_exp1.py    # likewise exp2, exp3, exp4
+```
+
+The exp1 heatmaps are skipped when `results/exp1/grid.csv` is missing; every other figure is drawn from committed CSVs. Flags are argparse on each script. Lists are comma-separated, for example `--ms 2,4,8`. `--quick` writes to `results/<name>_quick/` and does not touch the saved runs.

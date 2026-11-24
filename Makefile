@@ -1,47 +1,39 @@
+# The venv's Python lives in a different place on Windows.
+ifeq ($(OS),Windows_NT)
+SYS_PY := python
+PY := .venv/Scripts/python.exe
+else
+SYS_PY := python3
 PY := .venv/bin/python
+endif
 
-.PHONY: setup test exp0 exp1 exp1-video exp2 exp2-fractions exp3 exp4 all quick plots fig1 exp2-recovery
+.PHONY: setup test exp1 exp2 exp3 exp4 plots
 
 setup:
-	python3 -m venv .venv
+	$(SYS_PY) -m venv .venv
 	$(PY) -m pip install -e ".[dev]"
 
 test:
 	$(PY) -m pytest -q
 
-exp0:
-	$(PY) experiments/exp0_replicate_kr.py && $(PY) plotting/plot_exp0.py
-
 exp1:
-	$(PY) experiments/exp1_two_dms.py && $(PY) plotting/plot_exp1.py
-
-exp1-video:
-	$(PY) experiments/exp1_video.py && $(PY) plotting/plot_exp1_video.py
+	$(PY) experiments/exp1.py
+	$(PY) plotting/plot_exp1.py
 
 exp2:
-	$(PY) experiments/exp2_many_dms.py && $(PY) plotting/plot_exp2.py
-
-exp2-fractions:
-	$(PY) experiments/exp2_many_dms.py --hire-fractions 0.1,0.2,0.5 --ms 1,2,3,4,6,8 && $(PY) plotting/plot_exp2_fixed_fraction.py
+	$(PY) experiments/exp2.py
+	$(PY) plotting/plot_exp2.py
 
 exp3:
-	$(PY) experiments/exp3_heterogeneous.py && $(PY) plotting/plot_exp3.py
+	$(PY) experiments/exp3.py
+	$(PY) plotting/plot_exp3.py
 
 exp4:
-	$(PY) experiments/exp4_blend_kendall.py && $(PY) plotting/plot_exp4_blend_kendall.py
-
-all: exp0 exp1 exp2 exp3
+	$(PY) experiments/exp4.py
+	$(PY) plotting/plot_exp4.py
 
 plots:
-	for i in 0 1 2 3; do $(PY) plotting/plot_exp$$i.py; done
-
-quick:
-	for e in exp0_replicate_kr exp1_two_dms exp2_many_dms exp3_heterogeneous; do \
-		$(PY) experiments/$$e.py --quick || exit 1; done
-	$(MAKE) plots
-
-fig1:
-	$(PY) plotting/plot_fig1_welfare.py
-
-exp2-recovery:
-	$(PY) plotting/plot_exp2_recovery.py
+	$(PY) plotting/plot_exp1.py
+	$(PY) plotting/plot_exp2.py
+	$(PY) plotting/plot_exp3.py
+	$(PY) plotting/plot_exp4.py

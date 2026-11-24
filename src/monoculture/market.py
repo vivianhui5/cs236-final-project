@@ -1,5 +1,6 @@
 # S_j(i) = lam_j * pi_A[i] + (1 - lam_j) * pi_j[i], lower better.
-# lam is the weight on the public ranking. Ties broken at random.
+# lam is the weight on the public ranking. Tied scores go to the candidate with the
+# lower value in that firm's random tie-break permutation (fixed per firm per trial).
 # Pick order: random shuffle of k copies of each firm (e.g. 112212122112).
 # Rankings, tie-breaks, and the pick order are drawn once.
 
@@ -23,8 +24,8 @@ class Outcome:
     welfare_se: float
     efficiency: float  # welfare / value of the true top mk
     overlap: float  # |true top-mk ∩ hired|
-    jaccard: float
-    jaccard_se: float
+    recall: float  # overlap / mk
+    recall_se: float
 
 
 class Market:
@@ -38,7 +39,6 @@ class Market:
         trials=10_000,
         seed=0,
         cache_mb=512,
-        resample_values=False,
     ):
         theta_private = [float(t) for t in np.atleast_1d(theta_private)]
         self.m = len(theta_private)
@@ -62,22 +62,11 @@ class Market:
         self.pos_private = np.stack(
             [sample_mallows(t, self._u_private[j]) for j, t in enumerate(theta_private)]
         )
-        # Columns of trial_values are true ranks for that trial (0 = best). None means
-        # use the expected skill of each rank instead of a fresh draw.
-        self.trial_values = None
-        if resample_values:
-            if values != "gaussian":
-                raise ValueError("resample_values only supports gaussian skills")
-            raw = rng.standard_normal((trials, n))
-            self.trial_values = -np.sort(-raw, axis=1)
-            self.ev = self.trial_values.mean(axis=0)
-            self.max_welfare = float(self.trial_values[:, : self.ell].sum(axis=1).mean())
-        else:
-            self.ev = expected_order_statistics(values, n)
-            self.max_welfare = float(self.ev[: self.ell].sum())
+        # A hire of the r-th best candidate is paid the expected r-th order statistic.
+        self.ev = expected_order_statistics(values, n)
+        self.max_welfare = float(self.ev[: self.ell].sum())
 
-        self._cache = {}
-        self._cache_budget = cache_mb * 2**20
+        self.clear_cache()
 
     def with_private_theta(self, j, theta):
         # Same draws, firm j's private ranking regenerated at `theta`.
@@ -87,9 +76,13 @@ class Market:
         new.theta_private[j] = float(theta)
         new.pos_private = self.pos_private.copy()
         new.pos_private[j] = sample_mallows(theta, self._u_private[j])
-        new._cache = {}
-        new._cache_budget = self._cache_mb * 2**20
+        new.clear_cache()
         return new
+
+    def clear_cache(self):
+        # Score keys are cached per (firm, lambda) up to cache_mb; this frees them.
+        self._cache = {}
+        self._cache_budget = self._cache_mb * 2**20
 
     def _keys(self, j, lam):
         cache_key = (j, round(float(lam), 9))
@@ -118,17 +111,18 @@ class Market:
             picks[:, t] = c
         return picks
 
+    def trial_outcomes(self, lams):
+        # Per-trial results: utility[t, j] of firm j, and overlap[t] = |true top mk ∩ hired|.
+        picks = self.hire(lams)
+        vals = self.ev[picks]
+        utility = np.stack([(vals * (self.order == j)).sum(axis=1) for j in range(self.m)], axis=1)
+        return utility, (picks < self.ell).sum(axis=1)
+
     def evaluate(self, lams):
         lams = self._check_lams(lams)
-        picks = self.hire(lams)
-        if self.trial_values is None:
-            vals = self.ev[picks]
-        else:
-            vals = self.trial_values[np.arange(self.trials)[:, None], picks]
-        per_dm = np.stack([(vals * (self.order == j)).sum(axis=1) for j in range(self.m)], axis=1)
+        per_dm, overlap = self.trial_outcomes(lams)
         welfare = per_dm.sum(axis=1)
-        overlap = (picks < self.ell).sum(axis=1)
-        jac = overlap / (2 * self.ell - overlap)
+        recall = overlap / self.ell
         sqrt_t = np.sqrt(self.trials)
         return Outcome(
             lams=tuple(lams),
@@ -138,18 +132,18 @@ class Market:
             welfare_se=float(welfare.std(ddof=1) / sqrt_t),
             efficiency=float(welfare.mean() / self.max_welfare),
             overlap=float(overlap.mean()),
-            jaccard=float(jac.mean()),
-            jaccard_se=float(jac.std(ddof=1) / sqrt_t),
+            recall=float(recall.mean()),
+            recall_se=float(recall.std(ddof=1) / sqrt_t),
         )
 
     def public_baseline(self):
         # Top mk of the public ranking vs the true top mk.
         overlap = (self.pos_public[:, : self.ell] < self.ell).sum(axis=1)
-        jac = overlap / (2 * self.ell - overlap)
+        recall = overlap / self.ell
         return {
             "overlap": float(overlap.mean()),
-            "jaccard": float(jac.mean()),
-            "jaccard_se": float(jac.std(ddof=1) / np.sqrt(self.trials)),
+            "recall": float(recall.mean()),
+            "recall_se": float(recall.std(ddof=1) / np.sqrt(self.trials)),
         }
 
     def _check_lams(self, lams):

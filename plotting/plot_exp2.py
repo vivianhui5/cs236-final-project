@@ -1,55 +1,104 @@
-from common import facet_grid, fmt_theta, load, save
+"""Figure for experiments/exp2.py: welfare and recall against the shared weight, per m.
 
-EXP = "exp2_many_dms"
+Usage: python plotting/plot_exp2.py [results_name], default exp2.
+Each column is one m. Its cells are the intervals between that pool's tie points, drawn at
+their true lambda widths. (a) is the share of the welfare gap between all-public and the true
+top m*k that is closed. (b) is recall minus the all-public recall (the public top m*k). Each
+panel marks the shared lambda that is best for its own measure.
+"""
 
+import sys
 
-def sweeps(sweep):
-    groups = list(sweep.groupby(["values", "k", "theta_public", "theta_private"]))
-    fig, axes = facet_grid(2, len(groups), width=4.2, height=3.2)
-    for col, ((values, k, theta_a, theta_p), s) in enumerate(groups):
-        for m, t in s.groupby("m"):
-            line, = axes[0, col].plot(t.lam, t.efficiency, "-", label=f"m={m}")
-            nash = t[t.is_symmetric_nash]
-            axes[0, col].scatter(nash.lam, nash.efficiency, marker="o", facecolors="none",
-                                 edgecolors=line.get_color(), s=40)
-            axes[1, col].plot(t.lam, t.jaccard, "-", c=line.get_color(), label=f"m={m}")
-            axes[1, col].axhline(t.jaccard_public_topk.iloc[0], c=line.get_color(), ls="--", lw=0.8)
-        axes[0, col].set_title(
-            f"{values}, k={k}, public θ={fmt_theta(theta_a)}, private θ={fmt_theta(theta_p)}",
-            fontsize=9,
-        )
-        axes[0, col].set_ylabel("efficiency (W / W_max)")
-        axes[1, col].set_ylabel("Jaccard w/ true top-mk")
-        axes[1, col].set_xlabel(r"common $\lambda$ (weight on public)")
-    axes[0, 0].legend(fontsize=7, title="circles = sym. Nash", title_fontsize=7)
-    axes[1, 0].plot([], [], "k--", lw=0.8, label="public top-mk")
-    axes[1, 0].legend(fontsize=7)
-    save(fig, EXP, "sweeps.png")
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.lines import Line2D
+
+from monoculture import lam_breakpoints
+from style import DIVERGING, LAM_LABEL, SERIES, load, save, setting
+
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp2"
 
 
-def summary_plots(summary):
-    groups = list(summary.groupby(["values", "k"]))
-    fig, axes = facet_grid(2, len(groups), width=4.2, height=3.2)
-    for col, ((values, k), s) in enumerate(groups):
-        for (theta_a, theta_p), t in s.groupby(["theta_public", "theta_private"]):
-            t = t.sort_values("m")
-            label = f"public θ={fmt_theta(theta_a)}, private θ={fmt_theta(theta_p)}"
-            line, = axes[0, col].plot(t.m, t.W_opt / t.W_public - 1, "o-", label=label)
-            axes[0, col].plot(t.m, t.W_nash_mean / t.W_public - 1, "^--", c=line.get_color(), alpha=0.6)
-            axes[1, col].plot(t.m, t.jaccard_max - t.jaccard_public_topk, "o-", c=line.get_color(), label=label)
-        axes[0, col].axhline(0, c="k", lw=0.8)
-        axes[1, col].axhline(0, c="k", lw=0.8)
-        axes[0, col].set_title(f"values={values}, k={k}")
-        axes[0, col].set_ylabel("welfare gain over all-public\n(solid: best λ, dashed: sym. Nash)")
-        axes[1, col].set_ylabel("best Jaccard − public top-mk")
-        axes[1, col].set_xlabel("number of decision makers m")
-    axes[0, 0].legend(fontsize=7)
-    save(fig, EXP, "summary.png")
+def with_gains(sweep):
+    w = sweep.copy()
+    pub = w[np.isclose(w.lam, 1)].set_index("m")
+    w["recall_gain"] = w.recall - w.m.map(pub.recall)
+    w["gap_closed"] = (w.W - w.m.map(pub.W)) / (w.W / w.efficiency - w.m.map(pub.W))
+    return w
+
+
+def interval_cells(g):
+    # Drop tie-point actions (zero width). The CSV round trip breaks exact float equality.
+    bp = lam_breakpoints(int(g.n.iloc[0]))
+    lam = g.lam.to_numpy()
+    i = np.clip(np.searchsorted(bp, lam), 0, len(bp) - 1)
+    is_tie = (np.isclose(lam, bp[i], rtol=0, atol=1e-9)
+              | np.isclose(lam, bp[np.clip(i - 1, 0, None)], rtol=0, atol=1e-9))
+    return np.concatenate([[0.0], bp, [1.0]]), g[~is_tie]
+
+
+def panel(fig, ax, w, summary, col, best_col, measure, cb_label, title):
+    # best_col: the summary column with the best shared lambda for this panel's measure.
+    ms = sorted(w.m.unique())
+    cols = [interval_cells(w[w.m == m].sort_values("lam")) for m in ms]
+    lim = max(c[col].max() for _, c in cols)
+    vmin = min(c[col].min() for _, c in cols)
+    for i, (edges, cells) in enumerate(cols):
+        im = ax.pcolormesh([i - 0.5, i + 0.5], edges, cells[col].to_numpy()[:, None], cmap=DIVERGING,
+                           vmin=-lim, vmax=lim, shading="flat", rasterized=True)
+    xs = np.arange(len(ms))
+    s = summary.set_index("m").reindex(ms)
+    kind = s.nash_kind.to_numpy()
+    # No Nash at all: the best response jumps across between two adjacent actions; mark the
+    # middle of that bracket.
+    ne = np.where(kind == "none", (s.bracket_lo + s.bracket_hi) / 2, s.lam_nash)
+    nash = SERIES["nash"]
+    ax.plot(xs, ne, color="white", lw=2.6, zorder=2)
+    ax.plot(xs, ne, color=nash["color"], ls=nash["ls"], lw=1.2, zorder=3)
+    for k, face in (("exact", "white"), ("epsilon", "0.6")):
+        ax.scatter(xs[kind == k], ne[kind == k], marker="D", s=26, facecolors=face,
+                   edgecolors=nash["color"], lw=1.2, zorder=5)
+    ax.scatter(xs[kind == "none"], ne[kind == "none"], marker="X", s=40, color=nash["color"],
+               edgecolors="white", lw=0.6, zorder=5)
+    opt = SERIES["optimal"]
+    ax.plot(xs, s[best_col], color=opt["color"], marker="*", ms=10, mfc=opt["color"], mec="white",
+            mew=0.6, lw=1.0, zorder=6, label=f"optimal for {measure}")
+    ax.legend(loc="upper right", handlelength=1.6, borderaxespad=0.3)
+    ax.set(xticks=xs, xticklabels=[str(m) for m in ms], xlim=(-0.5, len(ms) - 0.5), ylim=(0, 1),
+           xlabel=r"number of firms $m$")
+    ax.grid(False)
+    cb = fig.colorbar(im, ax=ax, location="bottom", fraction=0.06, aspect=30,
+                      extend="min" if vmin < -lim else "neither")
+    cb.set_label(cb_label)
+    cb.formatter = plt.FuncFormatter(lambda v, _: "0" if abs(v) < 1e-9 else f"{100 * v:+.0f}".replace("-", "−"))
+    cb.update_ticks()
+    ax.set_title(title, loc="left")
 
 
 def main():
-    sweeps(load(EXP, "sweep.csv"))
-    summary_plots(load(EXP, "summary.csv"))
+    sweep, summary = load(EXP, "sweep.csv"), load(EXP, "summary.csv")
+    w = with_gains(sweep)
+    r = summary.iloc[0]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.8), layout="constrained")
+    panel(fig, a, w, summary, "gap_closed", "lam_opt", "welfare",
+          "welfare gap closed vs. all-public (%)", "(a) Welfare")
+    panel(fig, b, w, summary, "recall_gain", "lam_recall_max", "recall",
+          "recall gain over all-public (pp)", "(b) Recall")
+    a.set_ylabel("shared " + LAM_LABEL)
+    text = setting(k=r.k, theta_pub=r.theta_public, theta_priv=r.theta_private)
+    pool = rf", $n = mk/{r.hire_fraction:g}$)" if "hire_fraction" in summary else rf", $n = {r.n}$)"
+    fig.suptitle(f"Every firm uses the same weight {text[:-1]}{pool}")
+    nash = SERIES["nash"]
+    handles = [Line2D([0], [0], color=nash["color"], ls=nash["ls"], marker="D", ms=5, mfc="white",
+                      label="symmetric Nash")]
+    if (summary.nash_kind == "epsilon").any():
+        handles.append(Line2D([0], [0], color="none", marker="D", ms=5, mfc="0.6", mec=nash["color"],
+                              label=SERIES["nash_eps"]["label"]))
+    if (summary.nash_kind == "none").any():
+        handles.append(Line2D([0], [0], color="none", marker="X", ms=6, mfc=nash["color"], mec="white",
+                              label="no Nash: best response jumps across here"))
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles))
+    save(fig, EXP, "heatmaps")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
+from fractions import Fraction
+
 import numpy as np
 
-from monoculture import Market, lam_grid
+from monoculture import Market, lam_actions
 from monoculture.values import expected_order_statistics
 
 
@@ -14,7 +16,7 @@ def test_perfect_rankings_hire_true_top():
     market = Market(n=10, k=2, theta_public=np.inf, theta_private=[np.inf, np.inf], trials=200)
     out = market.evaluate([0.3, 0.9])
     assert np.isclose(out.efficiency, 1.0)
-    assert np.isclose(out.jaccard, 1.0)
+    assert np.isclose(out.recall, 1.0)
 
 
 def test_all_public_hires_public_top_set():
@@ -22,7 +24,7 @@ def test_all_public_hires_public_top_set():
     picks = market.hire([1.0, 1.0])
     expected = np.argsort(market.pos_public, axis=1)[:, :4]
     assert (np.sort(picks, axis=1) == np.sort(expected, axis=1)).all()
-    assert np.isclose(market.evaluate(1.0).jaccard, market.public_baseline()["jaccard"])
+    assert np.isclose(market.evaluate(1.0).recall, market.public_baseline()["recall"])
 
 
 def test_symmetric_utilities_when_symmetric():
@@ -39,8 +41,42 @@ def test_coupled_replacement_matches_fresh_market():
     assert (market.pos_private[1] != replaced.pos_private[1]).any()
 
 
-def test_lam_grid():
-    assert np.allclose(lam_grid(0.25), [0, 0.25, 0.5, 0.75, 1])
+def _reference_hire(market, lams):
+    # Plain-Python spec of the hiring rule, with exact rational scores. On its turn a
+    # firm takes the untaken candidate with the lowest lam * public + (1 - lam) * private,
+    # ties going to the lower value in that firm's tie-break permutation.
+    lams = [Fraction(lam).limit_denominator(10_000) for lam in lams]
+    picks = np.empty((market.trials, market.ell), dtype=np.int64)
+    for t in range(market.trials):
+        taken = set()
+        for turn in range(market.ell):
+            j = market.order[t, turn]
+            best = min(
+                (c for c in range(market.n) if c not in taken),
+                key=lambda c: (lams[j] * market.pos_public[t, c]
+                               + (1 - lams[j]) * market.pos_private[j, t, c],
+                               market._tiebreak[j, t, c]),
+            )
+            taken.add(best)
+            picks[t, turn] = best
+    return picks
+
+
+def test_hiring_matches_reference_implementation():
+    n = 8
+    market = Market(n=n, k=2, theta_public=1.0, theta_private=[0.3, 0.6, 0.1], trials=300, seed=7)
+    rng = np.random.default_rng(0)
+    acts = lam_actions(n)
+    profiles = [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.5, 0.5, 0.5]]  # 0.5 is a tie point
+    profiles += [list(rng.choice(acts, size=3)) for _ in range(5)]
+    for lams in profiles:
+        picks = market.hire(lams)
+        assert (picks == _reference_hire(market, lams)).all(), lams
+        out = market.evaluate(lams)
+        vals = market.ev[picks]
+        for j in range(3):
+            assert np.isclose(out.utility[j], (vals * (market.order == j)).sum(axis=1).mean())
+        assert np.isclose(out.welfare, out.utility.sum())
 
 
 def test_order_statistics_sanity():

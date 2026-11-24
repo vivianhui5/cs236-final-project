@@ -1,0 +1,12 @@
+{
+  "n": 10,
+  "theta_min": 0.1,
+  "theta_max": 2.0,
+  "theta_step": 0.1,
+  "trials": 10000,
+  "seed": 0,
+  "workers": 12,
+  "out": "exp4",
+  "quick": false,
+  "timestamp": "2026-11-24 16:22:22"
+}
