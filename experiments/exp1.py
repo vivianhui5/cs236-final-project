@@ -127,7 +127,6 @@ def finish(job):
     # the symmetric profiles, which the identical-outcome bands need per trial.
     args, theta_p, part = job
     g = pd.read_pickle(part)
-    g = g.drop(columns=["is_exact_nash", "is_eps_nash", "is_nash", "nash_kind"], errors="ignore")
     g["is_exact_nash"] = (g.gain1 <= 0) & (g.gain2 <= 0)
     # epsilon-Nash: no deviation gains more than one standard error of that gain.
     g["is_eps_nash"] = (g.gain1 <= g.gain1_se) & (g.gain2 <= g.gain2_se)

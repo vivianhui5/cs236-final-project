@@ -1,9 +1,16 @@
+# The venv's Python lives in a different place on Windows.
+ifeq ($(OS),Windows_NT)
+SYS_PY := python
+PY := .venv/Scripts/python.exe
+else
+SYS_PY := python3
 PY := .venv/bin/python
+endif
 
 .PHONY: setup test exp1 exp2 exp3 exp4 plots
 
 setup:
-	python3 -m venv .venv
+	$(SYS_PY) -m venv .venv
 	$(PY) -m pip install -e ".[dev]"
 
 test:

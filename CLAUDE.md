@@ -21,7 +21,7 @@ The repo is a simulation library plus one script per experiment. Experiments wri
 
 `Market` draws rankings, tie-breaks, and the pick order once, in `__init__`. Every lambda profile is then scored on those same draws. Pass the same `seed` to recreate a market. `with_private_theta(j, theta)` copies the market and redraws firm `j`'s private ranking from the same underlying Mallows uniforms, so two accuracy levels stay coupled. The copy resets its own score cache. Do not share the spent cache budget across copies.
 
-Nash means exact Nash: no firm can strictly raise its utility by moving to another action. Only where no exact Nash exists does an epsilon-Nash stand in: no firm's best deviation gains more than one standard error of that gain. That SE is of the per-trial difference between the deviation and the current action on the same trials, so it is much smaller than `U_se`. `analysis.nash_set` applies this rule; outputs record which kind was used (`nash_kind`, `sym_nash_kind`) and figures draw epsilon-Nash points as gray-filled diamonds. Firms that are identical in expectation are scored seat-averaged, so a finite sample cannot make one seat look different from another: in exp1, `u(a, b) = (U1(a, b) + U2(b, a)) / 2`; in exp2, a deviant's utility is averaged over which of the m seats deviates. exp3's firms are not identical, so it does not average seats. Best responses break utility ties toward the lower lambda.
+Nash means exact Nash: no firm can strictly raise its utility by moving to another action. Only where no exact Nash exists does an epsilon-Nash stand in: no firm's best deviation gains more than one standard error of that gain. That SE is of the per-trial difference between the deviation and the current action on the same trials, so it is much smaller than `U_se`. `analysis.nash_set` applies this rule; outputs record which kind was used (`nash_kind`, `sym_nash_kind`) and figures draw epsilon-Nash points as gray-filled diamonds (exp1, exp2) or with an "ε" by the best-response point (exp3). Firms that are identical in expectation are scored seat-averaged, so a finite sample cannot make one seat look different from another: in exp1, `u(a, b) = (U1(a, b) + U2(b, a)) / 2`; in exp2, a deviant's utility is averaged over which of the m seats deviates. exp3's firms are not identical, so it does not average seats. Best responses break utility ties toward the lower lambda.
 
 ## Layout
 
@@ -30,13 +30,15 @@ src/monoculture/mallows.py    sampler and Kendall tau
 src/monoculture/values.py     expected order statistics
 src/monoculture/market.py     Market, hiring, welfare, recall
 src/monoculture/game.py       lam_breakpoints, lam_actions, lam_cell
-src/monoculture/analysis.py   Nash gains on a saved (lam1, lam2) grid
+src/monoculture/analysis.py   best-response curves; nash_set (exact first, else epsilon)
 src/monoculture/io.py         results dirs, config.json, CSV helpers
-experiments/exp1.py     two firms, full action grid
-experiments/exp2.py     shared lambda, symmetric Nash by bisection
-experiments/exp3.py     one noisy firm, best-response dynamics
-experiments/exp4.py   Kendall tau of a two-ranking blend, no hiring
-plotting/                     reads CSVs, writes results/<name>/figures/
+experiments/exp1.py           two firms, every action pair, seat-averaged game
+experiments/exp2.py           shared lambda, symmetric Nash by bisection
+experiments/exp3.py           one noisy firm, best-response dynamics
+experiments/exp4.py           Kendall tau of a two-ranking blend, no hiring
+plotting/plot_exp*.py         read the CSVs, write results/<name>/figures/*.png
+plotting/style.py             shared fonts, colors, series labels, colormaps, PNG saving
+tests/                        sampler, actions, hiring, and each experiment's core rule
 ```
 
 Run scripts from the repo root with the venv Python. `make setup` creates `.venv` and installs the package editable. `config.json` next to each CSV records the argparse namespace and a timestamp. The timestamp changes on every run even when the numbers do not.
@@ -71,11 +73,11 @@ make exp4
 make plots
 ```
 
-`make plots` redraws every figure from the committed CSVs. The exp1 heatmaps are skipped when `results/exp1/grid.csv` is missing. Flags are argparse. Lists are comma-separated.
+`make` is not installed on the Windows machine this was developed on. There, run the same commands the Makefile runs with `.venv/Scripts/python` (the Makefile picks that path itself when `make` exists). `make plots` redraws every figure from the committed CSVs. The exp1 heatmaps are skipped when `results/exp1/grid.csv` is missing. Flags are argparse. Lists are comma-separated.
 
 ## Tests
 
-`tests/test_mallows.py` checks infinite theta, that rows are permutations, that mean Kendall tau matches the closed form, and that the full distribution on `n = 4` matches Mallows. `tests/test_market.py` checks the pick order, perfect rankings, the public top-`ell` baseline, symmetric utilities, `with_private_theta`, and decreasing order statistics. `tests/test_game.py` checks the action set and that the market's rounded tie keys match exact rational ties. `tests/test_blend.py` checks the exp4 blend at the endpoints.
+`tests/test_mallows.py` checks infinite theta, that rows are permutations, that mean Kendall tau matches the closed form, that shared uniforms never raise any trial's Kendall tau as theta rises, and that the full distribution on `n = 4` matches Mallows. `tests/test_market.py` checks the pick order, perfect rankings, the public top-`ell` baseline, symmetric utilities, `with_private_theta`, decreasing order statistics, and hiring against a plain-Python reference with exact rational scores. `tests/test_game.py` checks the action counts and that the market's rounded keys group scores exactly like rational arithmetic, up to `n = 50`. `tests/test_exp1.py` checks the seat-averaged game. `tests/test_exp2.py` checks the seat-averaged deviation and the exact-Nash tie rule. `tests/test_exp3.py` checks the move rule in both phases. `tests/test_blend.py` checks the exp4 blend at the endpoints. `pytest` and `python -m pytest` both work from the repo root.
 
 ## Things that look like bugs and are not
 
@@ -83,6 +85,9 @@ make plots
 - Recall uses `picks < ell` because candidate ids below `ell` are exactly the true top `ell`.
 - Exact best responses break utility ties toward the lower lambda.
 - exp2 skipping a config with `m*k > n` (only possible with `--fixed-n`) is intentional.
+- exp2 treats a probe whose deviation gain is at most 1e-12 as exact Nash. The stay and deviate utilities are averaged in different orders, so an exact tie comes out as about 1e-17. A strict `gain <= 0` test missed real equilibria.
+- exp4's equal weight is `lambda = 0.5`, a tie action: whenever two candidates' rank sums are equal, the random tie-break decides.
+- exp3's `replaced` run at `m = 8` cycles between two profiles for every exact round. That is the dynamics, not a bug; it settles as an epsilon-Nash.
 - The insertion sampler's `0 ** 0` at infinite theta (dispersion 0) is 1 in NumPy and is what makes that theta return the true ranking. Leave it.
 
 ## Adding an experiment
