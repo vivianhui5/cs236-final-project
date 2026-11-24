@@ -5,8 +5,8 @@ equilibrium by bisection on the sign of BR(lam) - lam, where BR is firm 0's exac
 response when the other m-1 firms play lam. Also checks deviations at lam_opt and lam = 1.
 Every sweep and best response is split into chunks across all worker processes.
 
---hire-fraction f sets n = m*k/f per config (fixed hired fraction, like exp2_fixed_fraction)
-and writes results/exp2_exact_fixed_fraction/ by default; otherwise n is fixed.
+--hire-fraction f sets n = m*k/f per config and writes results/exp2_exact_fixed_fraction/
+by default. Without it, n is the fixed pool size.
 
 Writes results/<out>/{sweep,probes,summary}.csv. Each config's sweep, each best response,
 and each finished config are saved in parts/, so a killed run resumes where it stopped.

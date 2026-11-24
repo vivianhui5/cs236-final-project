@@ -1,6 +1,6 @@
 import numpy as np
 
-from monoculture import Market, lam_grid
+from monoculture import Market
 from monoculture.values import expected_order_statistics
 
 
@@ -37,10 +37,6 @@ def test_coupled_replacement_matches_fresh_market():
     fresh = Market(n=10, k=1, theta_public=1.0, theta_private=[0.5, 0.5], trials=1000, seed=4)
     assert (replaced.pos_private == fresh.pos_private).all()
     assert (market.pos_private[1] != replaced.pos_private[1]).any()
-
-
-def test_lam_grid():
-    assert np.allclose(lam_grid(0.25), [0, 0.25, 0.5, 0.75, 1])
 
 
 def test_order_statistics_sanity():

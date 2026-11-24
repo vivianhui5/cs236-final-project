@@ -19,7 +19,7 @@ from common import load
 from monoculture import lam_cell
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
-EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_video_shared"
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_exact"
 # Panel (a) has a broken y-axis: a linear main axis down to BREAK (%), and a short
 # lower axis on its own linear scale for the all-private curve below that.
 BREAK = -4.0

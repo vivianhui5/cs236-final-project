@@ -1,15 +1,14 @@
-"""exp3 with exact lambda actions. Each best response is split across worker processes.
+"""One noisy firm, exact lambda actions. Each best response is split across workers.
 
-Writes results/exp3_exact/{results,deltas,trace}.csv. Same layout as exp3_heterogeneous.
-Progress is checkpointed in results/<out>/runs/ after every firm's best response, so a killed
-run resumes where it stopped. Pass --fresh to discard the checkpoints and start over.
+Writes results/exp3_exact/{results,deltas,trace}.csv. Progress is checkpointed in
+results/<out>/runs/ after every firm's best response, so a killed run resumes where
+it stopped. Pass --fresh to discard the checkpoints and start over.
 """
 
 import argparse
 import itertools
 import os
 import pickle
-import sys
 import time
 from multiprocessing import Pool
 
@@ -19,11 +18,23 @@ import pandas as pd
 from monoculture import Market, lam_actions
 from monoculture.io import floats, ints, results_dir, save_config, save_csv
 
-sys.path.insert(0, os.path.dirname(__file__))
-from exp3_heterogeneous import P, describe  # noqa: E402
-
+P = 0
 _ARGS = None
 _MARKET = {}  # at most one market per worker, built on demand
+
+
+def describe(market, lams, cfg, scheme, lam_label, which, converged=True):
+    o = market.evaluate(lams)
+    others = np.arange(market.m) != P
+    return {
+        **cfg, "scheme": scheme, "lam": lam_label, "market": which,
+        "lam_p": lams[P], "lam_others_mean": float(np.mean(np.array(lams)[others])),
+        "lams": ";".join(f"{x:g}" for x in lams), "converged": converged,
+        "W": o.welfare, "W_se": o.welfare_se, "efficiency": o.efficiency,
+        "U_p": o.utility[P], "U_others_mean": float(o.utility[others].mean()),
+        "overlap": o.overlap, "jaccard": o.jaccard, "jaccard_se": o.jaccard_se,
+        "jaccard_public_topk": market.public_baseline()["jaccard"],
+    }
 
 
 def parse_args():
@@ -89,8 +100,6 @@ def best_response(pool, key, lams, j, acts, n_chunks):
     return float(acts[i]), float(u[i])
 
 
-# ---- checkpoints ---------------------------------------------------------------------------
-
 def ckpt_path(runs, key):
     m, t, which = key
     return runs / f"{which}_m{m}_t{t:g}.pkl"
@@ -146,8 +155,6 @@ def write_outputs(out, runs, keys):
         save_csv(pd.DataFrame(trace), out / "trace.csv")
     return rows
 
-
-# ---- dynamics ------------------------------------------------------------------------------
 
 def dynamics(pool, market, key, acts, n_chunks, max_rounds, log, st, save):
     # st holds lams, the round, the next firm to move, and the moves so far this round.

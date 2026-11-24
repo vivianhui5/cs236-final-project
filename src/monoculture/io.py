@@ -29,7 +29,3 @@ def floats(text):
 
 def ints(text):
     return [int(x) for x in text.split(",") if x.strip()]
-
-
-def strs(text):
-    return [x.strip() for x in text.split(",") if x.strip()]

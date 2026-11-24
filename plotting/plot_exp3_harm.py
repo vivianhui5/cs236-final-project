@@ -5,7 +5,7 @@ ranking) and `replaced` (firm 0's private ranking redrawn at the normal accuracy
 Harm from the noisy firm = recall(replaced) - recall(with_p), where recall is the
 share of the true top ell = m candidates who are hired (per-trial `overlap` / ell).
 
-Usage: python plotting/plot_exp3_harm.py [results_name], default exp3_heterogeneous.
+Usage: python plotting/plot_exp3_harm.py [results_name], default exp3_exact.
 Writes to results/<results_name>/figures/:
   harm_main.*       (a) recall lost to the noisy firm vs m, per scheme; (b) chosen weights
   harm_incidence.*  change in the noisy firm's and the other firms' hire value
@@ -23,7 +23,7 @@ from common import load
 from monoculture import lam_actions
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
-EXP = sys.argv[1] if len(sys.argv) > 1 else "exp3_heterogeneous"
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp3_exact"
 MINUS = "−"
 
 C_BR = "#eb6834"

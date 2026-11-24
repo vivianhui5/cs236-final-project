@@ -1,4 +1,7 @@
-"""Kendall tau of a blend of two Mallows rankings. Writes results/exp4_blend_kendall/{grid,summary}.csv."""
+"""Kendall tau of a blend of two Mallows rankings.
+
+Weights are the exact lambda actions. Writes results/exp4_blend_kendall_exact/{grid,summary}.csv.
+"""
 
 import argparse
 import os
@@ -8,7 +11,7 @@ from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 
-from monoculture.game import lam_actions, lam_breakpoints, lam_cell, lam_grid
+from monoculture.game import lam_actions, lam_breakpoints, lam_cell
 from monoculture.io import results_dir, save_config, save_csv
 from monoculture.mallows import kendall_tau_distance, sample_mallows
 
@@ -17,17 +20,14 @@ _SCORE_SCALE = 1_000_000
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--n", type=int, default=20)
+    p.add_argument("--n", type=int, default=10)
     p.add_argument("--theta-min", type=float, default=0.1)
     p.add_argument("--theta-max", type=float, default=2.0)
     p.add_argument("--theta-step", type=float, default=0.1)
-    p.add_argument("--lam-step", type=float, default=0.01)
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--lam-exact", action="store_true",
-                   help="use every distinct lambda behavior (interval midpoints and tie points)")
     p.add_argument("--workers", type=int, default=1)
-    p.add_argument("--out", default="exp4_blend_kendall")
+    p.add_argument("--out", default="exp4_blend_kendall_exact")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -75,7 +75,7 @@ def _mean_se(x, axis):
 
 def setup(args):
     thetas = lin_grid(args.theta_min, args.theta_max, args.theta_step)
-    lams = lam_actions(args.n) if args.lam_exact else lam_grid(args.lam_step)
+    lams = lam_actions(args.n)
     rng = np.random.default_rng(args.seed)
     # One uniform matrix per ranking, shared across thetas, as in Market.with_private_theta.
     # The two rankings stay independent, including on the diagonal.
@@ -94,7 +94,7 @@ def run_row(job):
     thetas, lams, u1, u2, tie = setup(args)
     i_eq = int(np.argmin(np.abs(lams - 0.5)))
     lam_eq = float(lams[i_eq])
-    ties = set(lam_breakpoints(args.n).tolist()) if args.lam_exact else set()
+    ties = set(lam_breakpoints(args.n).tolist())
     is_int = np.array([lam not in ties for lam in lams])
     pos1 = sample_mallows(th1, u1)
     tau1 = kendall_tau_distance(pos1)
@@ -111,7 +111,7 @@ def run_row(job):
         delta_mean, delta_se = _mean_se(delta, axis=1)
         ref_mean = float(ref.mean())
         t2_mean, t2_se = _mean_se(tau2, axis=0)
-        # Lower tau is better. Ties break toward the lower lambda, as in best_response.
+        # Lower tau is better. Ties break toward the lower lambda.
         i_best = int(np.argmin(tau_mean))
         for i, lam in enumerate(lams):
             rows.append({
@@ -137,15 +137,14 @@ def run_row(job):
             "delta_best": float(delta_mean[i_best]), "delta_best_se": float(delta_se[i_best]),
             "rel_best": float(delta_mean[i_best] / ref_mean),
         }
-        if args.lam_exact:
-            lo, hi, is_tie = lam_cell(args.n, lams[i_best])
-            # Best over interval actions only, for comparison with the tie points.
-            j = int(np.flatnonzero(is_int)[np.argmin(tau_mean[is_int])])
-            summary.update({
-                "lam_best_lo": lo, "lam_best_hi": hi, "lam_best_is_tie": is_tie,
-                "lam_best_int": float(lams[j]), "tau_best_int": float(tau_mean[j]),
-                "delta_best_int": float(delta_mean[j]),
-            })
+        lo, hi, is_tie = lam_cell(args.n, lams[i_best])
+        # Best over interval actions only, for comparison with the tie points.
+        j = int(np.flatnonzero(is_int)[np.argmin(tau_mean[is_int])])
+        summary.update({
+            "lam_best_lo": lo, "lam_best_hi": hi, "lam_best_is_tie": is_tie,
+            "lam_best_int": float(lams[j]), "tau_best_int": float(tau_mean[j]),
+            "delta_best_int": float(delta_mean[j]),
+        })
         summaries.append(summary)
     tmp = part.with_suffix(".tmp")
     with open(tmp, "wb") as f:
@@ -157,8 +156,8 @@ def run_row(job):
 def main():
     args = parse_args()
     if args.quick:
-        args.trials, args.theta_step, args.lam_step = 1_000, 0.5, 0.25
-        args.theta_min, args.theta_max = 0.5, 2.0
+        args.trials, args.theta_step = 1_000, 0.5
+        args.theta_min, args.theta_max, args.out = 0.5, 2.0, args.out + "_quick"
     out = results_dir(args.out)
     parts = out / "parts"
     parts.mkdir(exist_ok=True)
