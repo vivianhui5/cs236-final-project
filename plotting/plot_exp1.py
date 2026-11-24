@@ -50,8 +50,7 @@ def heatmaps(grid, n, thetas):
             heat_point(ax, [opt.lam1], [opt.lam2], "optimal")
             ax.set(aspect="equal", xlim=(0, 1), ylim=(0, 1),
                    title=f"{name}, {theta('priv', theta_p)}",
-                   xlabel=r"firm 1's weight on public, $\lambda_1$",
-                   ylabel=r"firm 2's weight on public, $\lambda_2$")
+                   xlabel=r"$\lambda_1$", ylabel=r"$\lambda_2$")
             ax.grid(False)
     handles = [
         Line2D([0], [0], color=INK, lw=1.0, label="best response, firm 1"),
