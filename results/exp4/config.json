@@ -3,12 +3,10 @@
   "theta_min": 0.1,
   "theta_max": 2.0,
   "theta_step": 0.1,
-  "lam_step": 0.01,
   "trials": 10000,
   "seed": 0,
-  "lam_exact": true,
-  "workers": 10,
-  "out": "exp4_blend_kendall_exact",
+  "workers": 12,
+  "out": "exp4",
   "quick": false,
-  "timestamp": "2026-11-23 15:51:16"
+  "timestamp": "2026-11-24 16:22:22"
 }
