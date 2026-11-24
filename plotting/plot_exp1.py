@@ -13,8 +13,8 @@ from matplotlib.lines import Line2D
 
 from monoculture import lam_breakpoints
 from monoculture.analysis import best_response_curves
-from style import (INK, MUTED, SEQUENTIAL, SERIES, broken_scale, fmt_theta, handle, heat_point,
-                   line_kw, load, results_path, save)
+from style import (INK, LAM_LABEL, MUTED, SEQUENTIAL, SERIES, acc_label, broken_scale, handle,
+                   heat_point, line_kw, load, results_path, save, setting, theta)
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1"
 HEATMAP_THETAS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
@@ -43,14 +43,15 @@ def heatmaps(grid, n, thetas):
             ax.plot(br2.lam1, br2.lam2, color="white", lw=1.0, ls="--", label="best response, firm 2")
             if (nash.nash_kind == "exact").all():
                 ax.scatter(nash.lam1, nash.lam2, s=30, color=SERIES["nash"]["color"],
-                           edgecolors="white", lw=0.4, zorder=4)
+                           edgecolors="white", lw=0.4, zorder=7)
             else:  # no exact Nash at this accuracy: epsilon-Nash profiles
                 ax.scatter(nash.lam1, nash.lam2, s=30, facecolors="0.6",
-                           edgecolors=SERIES["nash"]["color"], lw=0.6, zorder=4)
+                           edgecolors=SERIES["nash"]["color"], lw=0.6, zorder=7)
             heat_point(ax, [opt.lam1], [opt.lam2], "optimal")
             ax.set(aspect="equal", xlim=(0, 1), ylim=(0, 1),
-                   title=f"{name}, $\\theta_{{priv}}$={fmt_theta(theta_p)}",
-                   xlabel=r"$\lambda_1$ (weight on public)", ylabel=r"$\lambda_2$")
+                   title=f"{name}, {theta('priv', theta_p)}",
+                   xlabel=r"firm 1's weight on public, $\lambda_1$",
+                   ylabel=r"firm 2's weight on public, $\lambda_2$")
             ax.grid(False)
     handles = [
         Line2D([0], [0], color=INK, lw=1.0, label="best response, firm 1"),
@@ -65,7 +66,7 @@ def heatmaps(grid, n, thetas):
                               mec=SERIES["nash"]["color"], label=SERIES["nash_eps"]["label"]))
     fig.legend(handles=handles, loc="outside lower center", ncol=len(handles))
     g0 = grid.iloc[0]
-    fig.suptitle(f"Two firms, n={n}, k={g0.k}, $\\theta_{{public}}$={fmt_theta(g0.theta_public)}")
+    fig.suptitle(f"Two firms {setting(n=n, k=g0.k, theta_pub=g0.theta_public)}")
     save(fig, EXP, "heatmaps")
 
 
@@ -81,8 +82,8 @@ def summary_figure(s, n, k):
     ax.plot(x, s.W_opt / s.W_public, **line_kw("optimal", marker=None), label="optimal (any profile)")
     ax.plot(x, s.W_sym_nash / s.W_public, **line_kw("nash", marker=None), label="symmetric Nash")
     ax.plot(x, s.W_private / s.W_public, **line_kw("private"), label=SERIES["private"]["label"])
-    ax.set_ylabel("W / W(all-public)")
-    ax.legend(fontsize=7, ncol=2)
+    ax.set_ylabel(r"$W / W(\mathbf{1})$")
+    ax.legend(ncol=2)
 
     ax = axes[1]
     ax.fill_between(x, s.nash_lam_min, s.nash_lam_max, color=SERIES["nash"]["color"], alpha=0.18, lw=0,
@@ -95,17 +96,18 @@ def summary_figure(s, n, k):
     eps = (s.sym_nash_kind == "epsilon").to_numpy()
     if eps.any():
         ax.plot(x[eps], s.lam_sym_nash[eps], **line_kw("nash_eps"), label=SERIES["nash_eps"]["label"])
-    ax.set_ylabel(r"$\lambda$ (weight on public)")
-    ax.legend(fontsize=7, ncol=2)
+    ax.set_ylabel(LAM_LABEL)
+    ax.legend(ncol=2)
 
     ax = axes[2]
     ax.plot(x, s.recall_at_opt, **line_kw("optimal", marker=None), label="at optimal")
-    ax.plot(x, s.recall_max, color=INK, lw=1.2, ls=":", label="best blend for recall")
-    ax.plot(x, s.recall_public_topk, **line_kw("public", lw=1.2), label=f"public top-{2 * k}")
-    ax.set_ylabel(f"recall of true top-{2 * k}")
-    ax.legend(fontsize=7)
-    ax.set_xlabel(r"$\theta_{private}$")
-    fig.suptitle(f"Two firms, n={n}, k={k}, $\\theta_{{public}}$={fmt_theta(s.theta_public.iloc[0])}")
+    ax.plot(x, s.recall_max, **line_kw("recall_best", marker=None, lw=1.2),
+            label=SERIES["recall_best"]["label"])
+    ax.plot(x, s.recall_public_topk, **line_kw("public", lw=1.2), label=SERIES["public"]["label"])
+    ax.set_ylabel(f"recall of true top {2 * k}")
+    ax.legend()
+    ax.set_xlabel(acc_label(s.theta_public.iloc[0]))
+    fig.suptitle(f"Two firms {setting(n=n, k=k, theta_pub=s.theta_public.iloc[0])}")
     save(fig, EXP, "summary")
 
 
@@ -162,7 +164,7 @@ def welfare_figure(s):
     axB.plot(x[eps], s.lam_sym_nash.to_numpy()[eps], **line_kw("nash_eps"), zorder=5)
     axB.plot(x, s.lam_sym_opt, **line_kw("optimal"), zorder=4, markevery=every)
     axB.set_ylim(-0.06, 1.06)
-    axB.set_ylabel(r"weight on public ranking, $\lambda$")
+    axB.set_ylabel(LAM_LABEL)
     axB.set_title("(b) Symmetric blending weight", loc="left")
     axB.tick_params(labelbottom=False)
 
@@ -187,7 +189,7 @@ def welfare_figure(s):
     axD.set_ylim(-span, span)
     axD.set_ylabel(r"$\lambda^{\mathrm{NE}} - \lambda^{\mathrm{opt}}$")
 
-    xlabel = rf"private accuracy $\theta_{{\mathrm{{priv}}}}$  ($\theta_{{\mathrm{{pub}}}} = {s.theta_public.iloc[0]:g}$)"
+    xlabel = acc_label(s.theta_public.iloc[0])
     for ax in (axG, axD):
         ax.set_xlim(x[0], x[-1])
         ax.set_xlabel(xlabel)

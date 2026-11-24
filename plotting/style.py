@@ -53,10 +53,33 @@ SERIES = {
     "others": dict(label="other firms", color=LIGHT, ls="-", marker="o"),
 }
 
+SERIES["recall_best"] = dict(label="best for recall", color=INK, ls=":", marker="o")
+
+
+def theta(name, value=None):
+    # theta_priv, theta_pub, ... with a roman subscript, optionally "= value".
+    sym = rf"\theta_{{\mathrm{{{name}}}}}"
+    return f"${sym}$" if value is None else f"${sym} = {float(value):g}$"
+
+
+LAM_LABEL = r"weight on public ranking, $\lambda$"
+
+
+def acc_label(theta_pub):
+    return f"private accuracy {theta('priv')}  ({theta('pub', theta_pub)})"
+
+
+def setting(**kw):
+    # "(n = 10, k = 1, theta_pub = 1)" for figure titles. Keys starting with theta_ are typeset.
+    parts = [theta(k[6:], v) if k.startswith("theta_") else f"${k} = {v:g}$" for k, v in kw.items()]
+    return "(" + ", ".join(parts) + ")"
+
+
 SEQUENTIAL = plt.get_cmap("viridis").copy()  # levels: W, recall, Kendall tau
 SEQUENTIAL.set_bad("white")
-DIVERGING = LinearSegmentedColormap.from_list(  # differences, centered at 0
-    "diverging", [RED, "#f2b8a2", "#f7f7f7", "#9cc3ec", BLUE])
+# Differences, centered at 0. Brown for losses, gray for gains: no series color, so markers stand out.
+DIVERGING = LinearSegmentedColormap.from_list(
+    "diverging", ["#8c510a", "#d8b47a", "#f7f7f7", "#b4b4b4", "#3d3d3d"])
 DIVERGING.set_bad("white")
 
 

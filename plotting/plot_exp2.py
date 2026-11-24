@@ -13,7 +13,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from monoculture import lam_breakpoints
-from style import DIVERGING, INK, SERIES, load, save
+from style import DIVERGING, LAM_LABEL, SERIES, line_kw, load, save, setting
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp2"
 
@@ -63,11 +63,12 @@ def panel(fig, ax, w, summary, col, cb_label, title, best_label):
             mew=0.6, lw=1.0, zorder=6)
     if col == "recall_gain":
         best = [cells.lam.iloc[int(np.argmax(cells[col].to_numpy()))] for _, cells in cols]
-        ax.plot(xs, best, color=INK, ls=":", marker="o", ms=3, lw=1.0, zorder=4)
+        ax.plot(xs, best, **line_kw("recall_best", ms=3, lw=1.0), zorder=4)
     ax.set(xticks=xs, xticklabels=[str(m) for m in ms], xlim=(-0.5, len(ms) - 0.5), ylim=(0, 1),
            xlabel=r"number of firms $m$")
     ax.grid(False)
-    cb = fig.colorbar(im, ax=ax, fraction=0.06, extend="min" if vmin < -lim else "neither")
+    cb = fig.colorbar(im, ax=ax, location="bottom", fraction=0.06, aspect=30,
+                      extend="min" if vmin < -lim else "neither")
     cb.set_label(cb_label)
     cb.formatter = plt.FuncFormatter(lambda v, _: "0" if abs(v) < 1e-9 else f"{100 * v:+.0f}".replace("-", "−"))
     cb.update_ticks()
@@ -78,21 +79,20 @@ def main():
     sweep, summary = load(EXP, "sweep.csv"), load(EXP, "summary.csv")
     w = with_gains(sweep)
     r = summary.iloc[0]
-    fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.0), layout="constrained")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.8), layout="constrained")
     panel(fig, a, w, summary, "recall_gain", "recall gain over all-public (pp)", "(a) Recall",
           "best for recall")
     panel(fig, b, w, summary, "gap_closed", "welfare gap closed vs. all-public (%)", "(b) Welfare",
           "optimal")
-    a.set_ylabel(r"shared weight on public ranking $\lambda$")
-    setting = (rf"$k={r.k}$, $\theta_{{\mathrm{{pub}}}}={r.theta_public:g}$, "
-               rf"$\theta_{{\mathrm{{priv}}}}={r.theta_private:g}$")
-    setting += rf", $n = mk/{r.hire_fraction:g}$" if "hire_fraction" in summary else rf", $n={r.n}$"
-    fig.suptitle(f"Every firm uses the same weight ({setting})")
+    a.set_ylabel("shared " + LAM_LABEL)
+    text = setting(k=r.k, theta_pub=r.theta_public, theta_priv=r.theta_private)
+    pool = rf", $n = mk/{r.hire_fraction:g}$)" if "hire_fraction" in summary else rf", $n = {r.n}$)"
+    fig.suptitle(f"Every firm uses the same weight {text[:-1]}{pool}")
     nash = SERIES["nash"]
     handles = [
         Line2D([0], [0], color=SERIES["optimal"]["color"], marker="*", ms=9, mec="white", lw=1.0,
                label="optimal"),
-        Line2D([0], [0], color=INK, ls=":", marker="o", ms=3, lw=1.0, label="best for recall"),
+        Line2D([0], [0], **line_kw("recall_best", ms=3, lw=1.0), label=SERIES["recall_best"]["label"]),
         Line2D([0], [0], color=nash["color"], ls=nash["ls"], marker="D", ms=5, mfc="white",
                label="symmetric Nash"),
     ]
