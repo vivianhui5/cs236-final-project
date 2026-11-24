@@ -1,10 +1,10 @@
-"""Usage: python plotting/plot_exp3.py [results_name], default exp3_exact."""
+"""Usage: python plotting/plot_exp3.py [results_name], default exp3."""
 
 import sys
 
 from common import facet_grid, fmt_theta, load, save
 
-EXP = sys.argv[1] if len(sys.argv) > 1 else "exp3_exact"
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp3"
 
 
 def label(scheme, lam):

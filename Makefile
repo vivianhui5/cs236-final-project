@@ -10,30 +10,25 @@ test:
 	$(PY) -m pytest -q
 
 exp1:
-	$(PY) experiments/exp1_exact.py
-	$(PY) plotting/plot_exp1_exact.py
-	$(PY) plotting/plot_fig1_welfare.py
+	$(PY) experiments/exp1.py
+	$(PY) plotting/plot_exp1.py
 
 exp2:
-	$(PY) experiments/exp2_exact.py --hire-fraction 0.2 --ms 1,2,3,4,6,8 --ks 1 --theta-private 0.5 --trials 5000
-	$(PY) plotting/plot_exp2_recovery.py
+	$(PY) experiments/exp2.py
+	$(PY) plotting/plot_exp2.py
 
 exp3:
-	$(PY) experiments/exp3_exact.py
+	$(PY) experiments/exp3.py
 	$(PY) plotting/plot_exp3.py
 	$(PY) plotting/plot_exp3_harm.py
 
 exp4:
-	$(PY) experiments/exp4_blend_kendall.py
-	$(PY) plotting/plot_exp4_blend_kendall.py
+	$(PY) experiments/exp4.py
+	$(PY) plotting/plot_exp4.py
 
 plots:
-	$(PY) plotting/plot_exp2_recovery.py
+	$(PY) plotting/plot_exp1.py
+	$(PY) plotting/plot_exp2.py
 	$(PY) plotting/plot_exp3.py
 	$(PY) plotting/plot_exp3_harm.py
-	$(PY) plotting/plot_exp4_blend_kendall.py
-	@if [ -f results/exp1_exact/grid.csv ]; then \
-		$(PY) plotting/plot_exp1_exact.py && $(PY) plotting/plot_fig1_welfare.py; \
-	else \
-		echo "skip exp1 figures: results/exp1_exact/grid.csv is not in the repo (make exp1 regenerates it)"; \
-	fi
+	$(PY) plotting/plot_exp4.py

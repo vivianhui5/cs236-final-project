@@ -4,10 +4,13 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 
-# Too large for GitHub (>100 MB); regenerate with experiments/exp1_exact.py.
-results/exp1_exact/grid.csv
-results/exp1_exact/parts/
+docs/
+
+# Too large for GitHub (>100 MB); regenerate with experiments/exp1.py.
+results/exp1/grid.csv
+# Resume checkpoints and run logs. The CSVs and figures are the saved results.
+results/*/parts/
+results/*/runs/
+results/*/run.log
 # Throwaway --quick test runs.
 results/*_quick/
-
-docs/

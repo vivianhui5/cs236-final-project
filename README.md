@@ -22,12 +22,12 @@ All four use Mallows rankings and the exact lambda actions. Each run writes `res
 
 | | Question | Default run | Outputs |
 |---|---|---|---|
-| exp1 | Two firms. Does a blend beat both corners, and is the welfare-best blend a Nash equilibrium? | `n=10`, `k=1`, `theta_public=1`, `theta_private` from 0.5 to 1.0 by 0.01, 10k trials | `results/exp1_exact/summary.csv`. `grid.csv` is not in git (about 197 MB); `make exp1` regenerates it. |
-| exp2 | Many firms, one shared weight, hired fraction fixed at 20%. | `m` in {1, 2, 3, 4, 6, 8}, `k=1`, `theta_public=1`, `theta_private=0.5`, 5k trials | `results/exp2_exact_fixed_fraction/{sweep,probes,summary}.csv` |
-| exp3 | One firm has a much noisier private ranking. Do the others' weights absorb it? | `n=50`, `k=1`, `m` in {2, 3, 4, 6, 8}, `theta_public=1`, `theta_base=0.25`, `theta_noisy=0.05`, 5k trials | `results/exp3_exact/{results,deltas,trace}.csv` |
-| exp4 | No hiring. Does blending two Mallows rankings reduce Kendall-tau distance to the truth? | `n=10`, `theta` from 0.1 to 2.0 by 0.1, 10k trials | `results/exp4_blend_kendall_exact/{grid,summary}.csv` |
+| exp1 | Two firms. Does a blend beat both corners, and is the welfare-best blend a Nash equilibrium? | `n=10`, `k=1`, `theta_public=1`, `theta_private` from 0.5 to 1.0 by 0.01, 10k trials | `results/exp1/summary.csv`. `grid.csv` is not in git (about 197 MB); `make exp1` regenerates it. |
+| exp2 | Many firms, one shared weight, hired fraction fixed at 20%. | `m` in {1, 2, 3, 4, 6, 8}, `k=1`, `theta_public=1`, `theta_private=0.5`, 5k trials | `results/exp2/{sweep,probes,summary}.csv` |
+| exp3 | One firm has a much noisier private ranking. Do the others' weights absorb it? | `n=50`, `k=1`, `m` in {2, 3, 4, 6, 8}, `theta_public=1`, `theta_base=0.25`, `theta_noisy=0.05`, 5k trials | `results/exp3/{results,deltas,trace}.csv` |
+| exp4 | No hiring. Does blending two Mallows rankings reduce Kendall-tau distance to the truth? | `n=10`, `theta` from 0.1 to 2.0 by 0.1, 10k trials | `results/exp4/{grid,summary}.csv` |
 
-exp3 compares equal weights with best-response dynamics on the exact actions. Each scheme is run twice on coupled markets: `with_p` (firm 0 keeps the noisy ranking) and `replaced` (firm 0's ranking is redrawn at `theta_base`). `delta_p = J(replaced) - J(with_p)`. Positive means the noisy firm hurt recovery.
+exp3 compares equal weights with best-response dynamics on the exact actions. Each scheme is run twice on coupled markets: `with_p` (firm 0 keeps the noisy ranking) and `replaced` (firm 0's ranking is redrawn at `theta_base`). `delta_p = recall(replaced) - recall(with_p)`. Positive means the noisy firm lowered recall.
 
 ## Layout
 
@@ -52,4 +52,4 @@ make exp4
 make plots   # redraws figures from the CSVs already in results/
 ```
 
-`make plots` redraws exp1 only when `results/exp1_exact/grid.csv` is present. Flags are argparse on each script. Lists are comma-separated, for example `--ms 2,4,8`. `--quick` writes to `results/<name>_quick/` and does not touch the saved runs.
+`make plots` redraws exp1 only when `results/exp1/grid.csv` is present. Flags are argparse on each script. Lists are comma-separated, for example `--ms 2,4,8`. `--quick` writes to `results/<name>_quick/` and does not touch the saved runs.

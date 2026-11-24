@@ -108,13 +108,17 @@ class Market:
             picks[:, t] = c
         return picks
 
-    def evaluate(self, lams):
-        lams = self._check_lams(lams)
+    def trial_outcomes(self, lams):
+        # Per-trial results: utility[t, j] of firm j, and overlap[t] = |true top mk ∩ hired|.
         picks = self.hire(lams)
         vals = self.ev[picks]
-        per_dm = np.stack([(vals * (self.order == j)).sum(axis=1) for j in range(self.m)], axis=1)
+        utility = np.stack([(vals * (self.order == j)).sum(axis=1) for j in range(self.m)], axis=1)
+        return utility, (picks < self.ell).sum(axis=1)
+
+    def evaluate(self, lams):
+        lams = self._check_lams(lams)
+        per_dm, overlap = self.trial_outcomes(lams)
         welfare = per_dm.sum(axis=1)
-        overlap = (picks < self.ell).sum(axis=1)
         recall = overlap / self.ell
         sqrt_t = np.sqrt(self.trials)
         return Outcome(

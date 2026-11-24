@@ -1,0 +1,16 @@
+{
+  "n": 10,
+  "k": 1,
+  "theta_public": 1.0,
+  "theta_private_min": 0.5,
+  "theta_private_max": 1.0,
+  "theta_private_step": 0.01,
+  "values": "gaussian",
+  "no_ties": false,
+  "trials": 10000,
+  "seed": 0,
+  "workers": 8,
+  "out": "exp1",
+  "quick": false,
+  "timestamp": "2026-11-24 14:59:11"
+}

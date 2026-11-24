@@ -1,6 +1,6 @@
 import numpy as np
 
-from experiments.exp4_blend_kendall import blend_taus, reference_tau
+from experiments.exp4 import blend_taus, reference_tau
 from monoculture.mallows import kendall_tau_distance, sample_mallows
 
 

@@ -15,13 +15,13 @@ The repo is a simulation library plus one script per experiment. Experiments wri
 - Ties in `S` are broken by a fresh random permutation per firm per trial. The integer sort key is `round(score * 1e6) * n + tiebreak`. On these actions the rounded key ties exactly when the rational scores tie.
 - Pick order is one random shuffle of the multiset with `k` copies of each firm. On its turn a firm hires its best-scored remaining candidate.
 - `U_j` is firm `j`'s expected total value hired. `W = sum_j U_j`. `efficiency = W / W_max`, where `W_max` is the expected value of hiring exactly the true top `ell` candidates.
-- Recovery: `overlap = |true top ell ∩ hired|`. Recall is `overlap / ell`. Both sets have size `ell`, so precision equals recall. Jaccard is not used. The public baseline (`Market.public_baseline`) is the top `ell` of the public ranking. That set is the same set the hiring mechanism hires at `lam = 1`.
+- Recall: `overlap = |true top ell ∩ hired|` and `recall = overlap / ell`, the share of the true top `ell` that gets hired. It is the only measure of how well the hires match the true top set; the code and figures say "recall" everywhere. The public baseline (`Market.public_baseline`) is the top `ell` of the public ranking. That set is the same set the hiring mechanism hires at `lam = 1`.
 
 ## Randomness
 
 `Market` draws rankings, tie-breaks, and the pick order once, in `__init__`. Every lambda profile is then scored on those same draws. Pass the same `seed` to recreate a market. `with_private_theta(j, theta)` copies the market and redraws firm `j`'s private ranking from the same underlying Mallows uniforms, so two accuracy levels stay coupled. The copy resets its own score cache. Do not share the spent cache budget across copies.
 
-A profile on the action set is Nash when neither firm can strictly raise its own utility by moving to another action (`gain1 <= 0` and `gain2 <= 0` in `analysis.add_deviation_gains`). A reported gain smaller than `U_se` is a tie, not a real deviation. Exact best responses break utility ties toward the lower lambda. In exp3, `converged` says whether best-response dynamics stopped within `--max-rounds`. It is not a proof that the profile is the only equilibrium.
+Nash is epsilon-Nash everywhere: a profile is Nash when no firm's best deviation gains more than one standard error of that gain. That SE is of the per-trial difference between the deviation and the current action on the same trials, so it is much smaller than `U_se`. Firms that are identical in expectation are scored seat-averaged, so a finite sample cannot make one seat look different from another: in exp1, `u(a, b) = (U1(a, b) + U2(b, a)) / 2`; in exp2, a deviant's utility is averaged over which of the m seats deviates. exp3's firms are not identical, so it does not average seats. Best responses break utility ties toward the lower lambda. In exp3, `converged` says whether best-response dynamics stopped within `--max-rounds`. It is not a proof that the profile is the only equilibrium.
 
 ## Layout
 
@@ -32,10 +32,10 @@ src/monoculture/market.py     Market, hiring, welfare, recall
 src/monoculture/game.py       lam_breakpoints, lam_actions, lam_cell
 src/monoculture/analysis.py   Nash gains on a saved (lam1, lam2) grid
 src/monoculture/io.py         results dirs, config.json, CSV helpers
-experiments/exp1_exact.py     two firms, full action grid
-experiments/exp2_exact.py     shared lambda, symmetric Nash by bisection
-experiments/exp3_exact.py     one noisy firm, best-response dynamics
-experiments/exp4_blend_kendall.py   Kendall tau of a two-ranking blend, no hiring
+experiments/exp1.py     two firms, full action grid
+experiments/exp2.py     shared lambda, symmetric Nash by bisection
+experiments/exp3.py     one noisy firm, best-response dynamics
+experiments/exp4.py   Kendall tau of a two-ranking blend, no hiring
 plotting/                     reads CSVs, writes results/<name>/figures/
 ```
 
@@ -43,13 +43,15 @@ Run scripts from the repo root with the venv Python. `make setup` creates `.venv
 
 ## Experiments
 
-**exp1, `experiments/exp1_exact.py`.** `n = 10`, `k = 1`, `theta_public = 1`, `theta_private` from 0.5 to 1.0 in steps of 0.01, standard normal values, 10k trials. `summary.csv` is committed. `grid.csv` is gitignored (about 197 MB). Heatmaps and Figure 1 need that grid. `make exp1` regenerates it. Columns include the welfare-maximizing `(lam1_opt, lam2_opt)`, whether it beats both corners, whether that point is Nash, and the Nash profiles.
+**exp1, `experiments/exp1.py`.** Two firms, `n = 10`, `k = 1`, `theta_public = 1`, `theta_private` from 0.5 to 1.0 in steps of 0.01, standard normal values, 10k trials. Every `(lam1, lam2)` action pair is scored on the seat-averaged game, so `U1(a, b) = U2(b, a)` and the two best-response curves mirror each other. `grid.csv` has every profile with `gain1`, `gain1_se`, `gain2`, `gain2_se`, `is_nash`; it is gitignored (about 200 MB) and only the heatmaps need it. `summary.csv` is committed and drives Figure 1 and `summary.png`: the overall optimum `(lam1_opt, lam2_opt)`, the symmetric optimum `lam_sym_opt` and the highest-welfare symmetric Nash `lam_sym_nash`, each with `_lo`/`_hi`, the range of neighboring actions whose outcomes are identical in every trial. `W_opt_intervals` is the optimum without tie actions.
 
-**exp2, `experiments/exp2_exact.py`.** The saved run is `make exp2`: hire fraction `f = 0.2` so `n = m*k/f`, `m` in {1, 2, 3, 4, 6, 8}, `k = 1`, `theta_public = 1`, `theta_private = 0.5`, 5k trials. Every firm uses the same lambda. The sweep records welfare at every exact shared lambda, then bisects for a symmetric Nash. Writes `results/exp2_exact_fixed_fraction/{sweep,probes,summary}.csv`. Checkpoints in `parts/` let a killed run resume.
+On the saved run the blend beats both corners at every accuracy, and all-public is never Nash. The symmetric optimum puts about 0.63 on public at `theta_private = 0.5`, falls to about 0.56 by 0.65, and drops to about 0.46 from 0.71 on. The symmetric Nash matches it except at 0.53 to 0.54 (one action higher, a welfare loss well under 1 SE) and from 0.71 to 0.87, where it stays at 0.52 to 0.56, more weight on public, and loses up to 2.3 SEs of welfare. Wherever the two differ, Nash leans public. Welfare over all-public is +3.4% at 0.5, +6.3% at 0.7, and +10.3% at 1.0. Recall at the optimum rises from 0.68 to 0.74, against 0.66 for the public top 2. Tie actions never raise the welfare optimum by more than 0.05 SE, so the optimum is not a knife-edge artifact.
 
-**exp3, `experiments/exp3_exact.py`.** Firm 0 is the inaccurate one (`theta_noisy = 0.05`). The other firms have `theta_base = 0.25`. `theta_public = 1`, `k = 1`, `n = 50`, `m` in {2, 3, 4, 6, 8}, 5k trials. Two schemes: `equal`, one shared lambda from `--equal-lams`, and `accuracy_aware`, best-response dynamics started from all-public, one firm at a time on the exact actions. Each scheme is run on coupled markets: `with_p`, and `replaced` (firm 0's private ranking regenerated at `theta_base`). `delta_p = J(replaced) - J(with_p)`. Positive means the inaccurate firm hurt recovery. Checkpoints live in `runs/`. `converged` false means the dynamics did not settle. Do not drop those rows.
+**exp2, `experiments/exp2.py`.** The saved run is `make exp2`: hire fraction `f = 0.2` so `n = m*k/f`, `m` in {1, 2, 3, 4, 6, 8}, `k = 1`, `theta_public = 1`, `theta_private = 0.5`, 5k trials. Every firm uses the same lambda. The sweep records welfare at every exact shared lambda, then bisects for a symmetric Nash. Writes `results/exp2/{sweep,probes,summary}.csv`. Checkpoints in `parts/` let a killed run resume.
 
-**exp4, `experiments/exp4_blend_kendall.py`.** No hiring. Two independent Mallows rankings are blended with the market score, and the metric is Kendall tau distance to the true order. `n = 10`, 10k trials, `theta` from 0.1 to 2.0 in steps of 0.1. Rankings at different thetas share uniforms, one matrix per ranking, including on the diagonal, so the two rankings are independent. `delta` is inversions removed relative to the more accurate ranking (the average of the two when the thetas are equal). Positive means closer to the truth. Ties for the best lambda break toward the lower lambda. `--quick` writes `results/<name>_quick/` and must not overwrite the saved run.
+**exp3, `experiments/exp3.py`.** Firm 0 is the inaccurate one (`theta_noisy = 0.05`). The other firms have `theta_base = 0.25`. `theta_public = 1`, `k = 1`, `n = 50`, `m` in {2, 3, 4, 6, 8}, 5k trials. Two schemes: `equal`, one shared lambda from `--equal-lams`, and `accuracy_aware`, best-response dynamics started from all-public, one firm at a time on the exact actions. Each scheme is run on coupled markets: `with_p`, and `replaced` (firm 0's private ranking regenerated at `theta_base`). `delta_p = recall(replaced) - recall(with_p)`. Positive means the inaccurate firm lowered recall. Checkpoints live in `runs/`. `converged` false means the dynamics did not settle. Do not drop those rows.
+
+**exp4, `experiments/exp4.py`.** No hiring. Two independent Mallows rankings are blended with the market score, and the metric is Kendall tau distance to the true order. `n = 10`, 10k trials, `theta` from 0.1 to 2.0 in steps of 0.1. Rankings at different thetas share uniforms, one matrix per ranking, including on the diagonal, so the two rankings are independent. `delta` is inversions removed relative to the more accurate ranking (the average of the two when the thetas are equal). Positive means closer to the truth. Ties for the best lambda break toward the lower lambda. `--quick` writes `results/<name>_quick/` and must not overwrite the saved run.
 
 ## Running
 
@@ -63,7 +65,7 @@ make exp4
 make plots
 ```
 
-`make plots` redraws exp2, exp3, and exp4 from the committed CSVs, then exp1 if `results/exp1_exact/grid.csv` exists. Flags are argparse. Lists are comma-separated.
+`make plots` redraws exp2, exp3, and exp4 from the committed CSVs, then exp1 if `results/exp1/grid.csv` exists. Flags are argparse. Lists are comma-separated.
 
 ## Tests
 
@@ -79,4 +81,4 @@ make plots
 
 ## Adding an experiment
 
-Copy the shape of `experiments/exp1_exact.py`: argparse, `results_dir`, `save_config`, build a `Market`, score `lam_actions`, write a CSV with `save_csv`. Put the plot in `plotting/`, reading only the CSV through `plotting/common.py`. Add a Makefile target. Keep the README entry to one row. Put interpretation here, not in module docstrings.
+Copy the shape of `experiments/exp1.py`: argparse, `results_dir`, `save_config`, build a `Market`, score `lam_actions`, write a CSV with `save_csv`. Put the plot in `plotting/`, reading only the CSV through `plotting/common.py`. Add a Makefile target. Keep the README entry to one row. Put interpretation here, not in module docstrings.
