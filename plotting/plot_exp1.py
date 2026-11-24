@@ -41,7 +41,12 @@ def heatmaps(grid, n, thetas):
             fig.colorbar(im, ax=ax, fraction=0.046)
             ax.plot(br1.lam1, br1.lam2, color="white", lw=1.0, label="best response, firm 1")
             ax.plot(br2.lam1, br2.lam2, color="white", lw=1.0, ls="--", label="best response, firm 2")
-            ax.scatter(nash.lam1, nash.lam2, s=5, color=SERIES["nash"]["color"], lw=0, zorder=4)
+            if (nash.nash_kind == "exact").all():
+                ax.scatter(nash.lam1, nash.lam2, s=30, color=SERIES["nash"]["color"],
+                           edgecolors="white", lw=0.4, zorder=4)
+            else:  # no exact Nash at this accuracy: epsilon-Nash profiles
+                ax.scatter(nash.lam1, nash.lam2, s=30, facecolors="0.6",
+                           edgecolors=SERIES["nash"]["color"], lw=0.6, zorder=4)
             heat_point(ax, [opt.lam1], [opt.lam2], "optimal")
             ax.set(aspect="equal", xlim=(0, 1), ylim=(0, 1),
                    title=f"{name}, $\\theta_{{priv}}$={fmt_theta(theta_p)}",
@@ -50,12 +55,15 @@ def heatmaps(grid, n, thetas):
     handles = [
         Line2D([0], [0], color=INK, lw=1.0, label="best response, firm 1"),
         Line2D([0], [0], color=INK, lw=1.0, ls="--", label="best response, firm 2"),
-        Line2D([0], [0], color="none", marker="o", ms=3, mfc=SERIES["nash"]["color"], mec="none",
-               label=r"Nash profile ($\varepsilon$ = 1 SE)"),
+        Line2D([0], [0], color="none", marker="o", ms=6, mfc=SERIES["nash"]["color"], mec="white",
+               label="Nash profile"),
         Line2D([0], [0], color="none", marker="*", ms=10, mfc=SERIES["optimal"]["color"],
                mec="white", label="optimal"),
     ]
-    fig.legend(handles=handles, loc="outside lower center", ncol=4)
+    if (grid.nash_kind != "exact").any():
+        handles.append(Line2D([0], [0], color="none", marker="o", ms=4, mfc="0.6",
+                              mec=SERIES["nash"]["color"], label=SERIES["nash_eps"]["label"]))
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles))
     g0 = grid.iloc[0]
     fig.suptitle(f"Two firms, n={n}, k={g0.k}, $\\theta_{{public}}$={fmt_theta(g0.theta_public)}")
     save(fig, EXP, "heatmaps")
@@ -78,12 +86,15 @@ def summary_figure(s, n, k):
 
     ax = axes[1]
     ax.fill_between(x, s.nash_lam_min, s.nash_lam_max, color=SERIES["nash"]["color"], alpha=0.18, lw=0,
-                    label=r"range of all Nash weights ($\varepsilon$ = 1 SE)")
+                    label="range of Nash weights")
     ax.plot(x, s.lam1_opt, "o", ms=3, color=SERIES["optimal"]["color"], label=r"optimal $\lambda_1$")
     ax.plot(x, s.lam2_opt, "s", ms=3, color=SERIES["optimal"]["color"], mfc="none",
             label=r"optimal $\lambda_2$")
     ax.plot(x, s.lam_sym_opt, **line_kw("optimal", marker=None, lw=1.2), label="optimal symmetric")
     ax.plot(x, s.lam_sym_nash, **line_kw("nash", ms=2.5), label="symmetric Nash")
+    eps = (s.sym_nash_kind == "epsilon").to_numpy()
+    if eps.any():
+        ax.plot(x[eps], s.lam_sym_nash[eps], **line_kw("nash_eps"), label=SERIES["nash_eps"]["label"])
     ax.set_ylabel(r"$\lambda$ (weight on public)")
     ax.legend(fontsize=7, ncol=2)
 
@@ -105,11 +116,12 @@ def welfare_figure(s):
     every = max(1, len(x) // 20)
     missing = s.lam_sym_nash.isna()
     if missing.any():
-        print(f"  note: no symmetric Nash (epsilon = 1 SE) at theta_private = "
+        print(f"  note: no symmetric Nash, exact or epsilon, at theta_private = "
               f"{s.theta_private[missing].round(3).tolist()}; left as gaps")
+    eps = (s.sym_nash_kind == "epsilon").to_numpy()
 
-    fig, axes = plt.subplot_mosaic([["A", "B"], ["G", "D"]], figsize=(6.75, 3.5), layout="constrained",
-                                   gridspec_kw={"height_ratios": [3.2, 1.15]})
+    fig, axes = plt.subplot_mosaic([["A", "B"], ["G", "D"]], figsize=(6.75, 3.9), layout="constrained",
+                                   gridspec_kw={"height_ratios": [3.0, 1.5]})
     axA, axB, axG, axD = axes["A"], axes["B"], axes["G"], axes["D"]
     axA.sharex(axG)
     axB.sharex(axD)
@@ -125,6 +137,7 @@ def welfare_figure(s):
     axA.axhline(0, **line_kw("public"), zorder=2)
     axA.plot(x, y_priv, **line_kw("private"), zorder=2)
     axA.plot(x, y_ne, **line_kw("nash"), zorder=3, markevery=every)
+    axA.plot(x[eps], y_ne[eps], **line_kw("nash_eps"), zorder=5)
     axA.plot(x, y_opt, **line_kw("optimal"), zorder=4, markevery=every)
     axA.set_ylim(lo, hi)
     step = 1 if hi <= 4 else 2
@@ -146,6 +159,7 @@ def welfare_figure(s):
     axB.text(x[0] + 0.015 * (x[-1] - x[0]), 0.06, "bands: weights with identical outcomes",
              fontsize=6.5, color=MUTED, ha="left", va="bottom")
     axB.plot(x, s.lam_sym_nash, **line_kw("nash"), zorder=3, markevery=every)
+    axB.plot(x[eps], s.lam_sym_nash.to_numpy()[eps], **line_kw("nash_eps"), zorder=5)
     axB.plot(x, s.lam_sym_opt, **line_kw("optimal"), zorder=4, markevery=every)
     axB.set_ylim(-0.06, 1.06)
     axB.set_ylabel(r"weight on public ranking, $\lambda$")
@@ -162,8 +176,6 @@ def welfare_figure(s):
     axG.plot(x, gap, color=INK, lw=1.2, drawstyle="steps-mid", zorder=3)
     axG.set_ylim(-0.03, max(np.nanmax(gap), se.max()) * 1.25)
     axG.set_ylabel(r"$W^{\mathrm{opt}} - W^{\mathrm{NE}}$ (pp)")
-    axG.set_title(r"Nash shortfall: $W(\lambda^{\mathrm{opt}}) - W(\lambda^{\mathrm{NE}})$, % of $W(\mathbf{1})$",
-                  loc="left", fontsize=8)
 
     # Strip under (b): gap between the Nash and optimal bands, 0 when they overlap.
     above = np.maximum(s.lam_sym_nash_lo - s.lam_sym_opt_hi, 0)
@@ -174,15 +186,14 @@ def welfare_figure(s):
     span = max(np.nanmax(np.abs(dlam)), 0.02) * 1.35
     axD.set_ylim(-span, span)
     axD.set_ylabel(r"$\lambda^{\mathrm{NE}} - \lambda^{\mathrm{opt}}$")
-    axD.set_title(r"Gap between the $\lambda^{\mathrm{NE}}$ and $\lambda^{\mathrm{opt}}$ bands",
-                  loc="left", fontsize=8)
 
     xlabel = rf"private accuracy $\theta_{{\mathrm{{priv}}}}$  ($\theta_{{\mathrm{{pub}}}} = {s.theta_public.iloc[0]:g}$)"
     for ax in (axG, axD):
         ax.set_xlim(x[0], x[-1])
         ax.set_xlabel(xlabel)
-    fig.legend(handles=[handle(k) for k in ("optimal", "nash", "public", "private")],
-               loc="outside upper center", ncol=4, handlelength=2.4, columnspacing=1.4)
+    keys = ["optimal", "nash", "public", "private"] + (["nash_eps"] if eps.any() else [])
+    fig.legend(handles=[handle(k) for k in keys], loc="outside upper center", ncol=len(keys),
+               handlelength=2.4, columnspacing=1.2)
     save(fig, EXP, "welfare")
 
 

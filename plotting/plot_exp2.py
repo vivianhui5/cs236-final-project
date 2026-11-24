@@ -46,16 +46,18 @@ def panel(fig, ax, w, summary, col, cb_label, title, best_label):
                            vmin=-lim, vmax=lim, shading="flat", rasterized=True)
     xs = np.arange(len(ms))
     s = summary.set_index("m").reindex(ms)
-    found = s.nash_found.to_numpy(bool)
-    # No symmetric Nash: the best response jumps across between two adjacent actions.
-    ne = np.where(found, s.lam_nash, (s.bracket_lo + s.bracket_hi) / 2)
+    kind = s.nash_kind.to_numpy()
+    # No Nash at all: the best response jumps across between two adjacent actions; mark the
+    # middle of that bracket.
+    ne = np.where(kind == "none", (s.bracket_lo + s.bracket_hi) / 2, s.lam_nash)
     nash = SERIES["nash"]
     ax.plot(xs, ne, color="white", lw=2.6, zorder=2)
     ax.plot(xs, ne, color=nash["color"], ls=nash["ls"], lw=1.2, zorder=3)
-    ax.scatter(xs[found], ne[found], marker="D", s=26, facecolors="white", edgecolors=nash["color"],
-               lw=1.2, zorder=5)
-    ax.scatter(xs[~found], ne[~found], marker="D", s=26, facecolors="0.6", edgecolors=nash["color"],
-               lw=1.2, zorder=5)
+    for k, face in (("exact", "white"), ("epsilon", "0.6")):
+        ax.scatter(xs[kind == k], ne[kind == k], marker="D", s=26, facecolors=face,
+                   edgecolors=nash["color"], lw=1.2, zorder=5)
+    ax.scatter(xs[kind == "none"], ne[kind == "none"], marker="X", s=40, color=nash["color"],
+               edgecolors="white", lw=0.6, zorder=5)
     opt = SERIES["optimal"]
     ax.plot(xs, s.lam_opt, color=opt["color"], marker="*", ms=10, mfc=opt["color"], mec="white",
             mew=0.6, lw=1.0, zorder=6)
@@ -92,11 +94,14 @@ def main():
                label="optimal"),
         Line2D([0], [0], color=INK, ls=":", marker="o", ms=3, lw=1.0, label="best for recall"),
         Line2D([0], [0], color=nash["color"], ls=nash["ls"], marker="D", ms=5, mfc="white",
-               label=r"symmetric Nash ($\varepsilon$ = 1 SE)"),
+               label="symmetric Nash"),
     ]
-    if not summary.nash_found.all():
+    if (summary.nash_kind == "epsilon").any():
         handles.append(Line2D([0], [0], color="none", marker="D", ms=5, mfc="0.6", mec=nash["color"],
-                              label="no symmetric Nash: best response jumps across here"))
+                              label=SERIES["nash_eps"]["label"]))
+    if (summary.nash_kind == "none").any():
+        handles.append(Line2D([0], [0], color="none", marker="X", ms=6, mfc=nash["color"], mec="white",
+                              label="no Nash: best response jumps across here"))
     fig.legend(handles=handles, loc="outside lower center", ncol=2)
     save(fig, EXP, "heatmaps")
 

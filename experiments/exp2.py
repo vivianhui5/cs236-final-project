@@ -4,8 +4,9 @@ For each config: W and recall at every shared lambda action, then a search for a
 Nash equilibrium by bisection on the sign of BR(lam) - lam. BR(lam) is the best action for
 one firm when the other m-1 firms play lam, with that firm's utility averaged over which
 seat deviates. A shared lambda is Nash when the best deviation gains no more than one
-standard error of that gain (epsilon-Nash). Deviations at lam_opt and lam = 1 are always
-checked. Every sweep and best response is split into chunks across all worker processes.
+standard error of that gain (epsilon-Nash). The bisection looks for an exact Nash; if it
+ends without one, the highest-welfare epsilon-Nash among the probed weights is reported, and
+nash_kind says which. Deviations at lam_opt and lam = 1 are always checked. Every sweep and best response is split into chunks across all worker processes.
 
 n = m*k / hire_fraction (default 0.2) and output goes to results/exp2/. --fixed-n N uses
 the same pool size N for every m instead and writes results/exp2_fixed_n/.
@@ -159,31 +160,45 @@ def run_config(pool, args, key, part, n_chunks, log):
             gain = float(u[b]) - u_self
             probes[lam] = {"lam": lam, "br_lam": float(acts[b]), "br_u": float(u[b]),
                            "u_self": u_self, "deviation_gain": gain, "deviation_gain_se": gain_se,
-                           # epsilon-Nash: no deviation gains more than 1 SE of that gain
-                           "is_symmetric_nash": bool(gain <= gain_se), "why": why}
+                           "why": why}
             atomic_pickle(probes, probe_file)
         return probes[lam]
+
+    def exact(p):
+        return p["deviation_gain"] <= 0
+
+    def eps(p):  # no deviation gains more than one SE of that gain
+        return p["deviation_gain"] <= p["deviation_gain_se"]
 
     i_opt = int(s.W.idxmax())
     p_opt = probe(i_opt, "lam_opt")
     probe(len(acts) - 1, "public")
 
-    # Bisection on action indices. Virtual ends: BR(lam) >= lam below index 0, <= above the last.
+    # Bisection for an exact symmetric Nash on action indices.
+    # Virtual ends: BR(lam) >= lam below index 0, <= above the last.
     lo, hi = -1, len(acts)
-    if p_opt["is_symmetric_nash"]:
-        nash_i = i_opt
+    nash_i, kind = None, "none"
+    if exact(p_opt):
+        nash_i, kind = i_opt, "exact"
     else:
-        nash_i = None
         lo, hi = (i_opt, hi) if p_opt["br_lam"] > p_opt["lam"] else (lo, i_opt)
         while hi - lo > 1:
             mid = (lo + hi) // 2
             p = probe(mid, "bisection")
-            if p["is_symmetric_nash"]:
-                nash_i = mid
+            if exact(p):
+                nash_i, kind = mid, "exact"
                 break
             lo, hi = (mid, hi) if p["br_lam"] > p["lam"] else (lo, mid)
+    if nash_i is None:
+        # No exact symmetric Nash: fall back to the highest-welfare epsilon-Nash among the probes.
+        index = {float(a): i for i, a in enumerate(acts)}
+        cand = [index[lam] for lam, p in probes.items() if eps(p)]
+        if cand:
+            nash_i, kind = max(cand, key=lambda i: s.W.iloc[i]), "epsilon"
 
     pr = pd.DataFrame(list(probes.values()))
+    pr["is_exact_nash"] = [exact(p) for p in probes.values()]
+    pr["is_eps_nash"] = [eps(p) for p in probes.values()]
     for c, v in reversed(list(cfg.items())):
         pr.insert(0, c, v)
     pub, priv, opt = s.iloc[-1], s.iloc[0], s.iloc[i_opt]
@@ -194,17 +209,17 @@ def run_config(pool, args, key, part, n_chunks, log):
         "lam_opt": opt.lam, "lam_opt_lo": lo_opt, "lam_opt_hi": hi_opt,
         "W_opt": opt.W, "efficiency_opt": opt.efficiency,
         "opt_beats_both": opt.W > max(pub.W, priv.W),
-        "opt_is_symmetric_nash": p_opt["is_symmetric_nash"],
+        "opt_is_symmetric_nash": exact(p_opt),
         "opt_deviation_gain": p_opt["deviation_gain"], "opt_br_lam": p_opt["br_lam"],
-        "public_is_symmetric_nash": probes[1.0]["is_symmetric_nash"],
+        "public_is_symmetric_nash": exact(probes[1.0]),
         "public_br_lam": probes[1.0]["br_lam"],
         "public_deviation_gain": probes[1.0]["deviation_gain"],
-        "nash_found": nash_i is not None,
+        "nash_kind": kind,
         "lam_nash": float(acts[nash_i]) if nash_i is not None else float("nan"),
         "W_nash": float(s.W.iloc[nash_i]) if nash_i is not None else float("nan"),
-        # Without an equilibrium, BR jumps over lam between these two adjacent actions.
-        "bracket_lo": float(acts[lo]) if nash_i is None and lo >= 0 else float("nan"),
-        "bracket_hi": float(acts[hi]) if nash_i is None and hi < len(acts) else float("nan"),
+        # Without an exact equilibrium, BR jumps over lam between these two adjacent actions.
+        "bracket_lo": float(acts[lo]) if kind != "exact" and lo >= 0 else float("nan"),
+        "bracket_hi": float(acts[hi]) if kind != "exact" and hi < len(acts) else float("nan"),
         "n_br_probes": len(probes),
         "recall_public_topk": public["recall"],
         "recall_all_public": pub.recall, "recall_all_private": priv.recall,
@@ -212,7 +227,7 @@ def run_config(pool, args, key, part, n_chunks, log):
         "recall_max": s.recall.max(), "lam_recall_max": s.lam.iloc[int(s.recall.idxmax())],
     }
     atomic_pickle({"sweep": s, "probes": pr, "summary": summary}, part)
-    note = f"Nash lam={summary['lam_nash']:.4f}" if nash_i is not None else \
+    note = f"{kind} Nash lam={summary['lam_nash']:.4f}" if nash_i is not None else \
         f"no symmetric Nash (BR jumps over [{summary['bracket_lo']:.4f}, {summary['bracket_hi']:.4f}])"
     log(f"CONFIG DONE m={m} k={k} theta={theta_p:g} n={n}: lam_opt={opt.lam:.4f}, {note}, "
         f"{len(probes)} best responses ({time.time() - t0:.0f}s)")

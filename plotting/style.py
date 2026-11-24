@@ -43,6 +43,9 @@ INK, MUTED = "#0b0b0b", "0.35"  # plain data lines and annotation text
 SERIES = {
     "optimal": dict(label="optimal", color=BLUE, ls="-", marker="o", heat_marker="*"),
     "nash": dict(label="symmetric Nash", color=ORANGE, ls="--", marker="D", heat_marker="o"),
+    # Shown only where no exact Nash exists: no deviation gains more than one SE of that gain.
+    "nash_eps": dict(label=r"$\varepsilon$-Nash (no exact Nash)", color=ORANGE, ls="none",
+                     marker="D"),
     "public": dict(label=r"all-public ($\lambda = 1$)", color=DARK, ls="-", marker=None),
     "private": dict(label=r"all-private ($\lambda = 0$)", color=GREEN, ls="-.", marker=None),
     "best_response": dict(label="best response", color=PURPLE, ls="-", marker="^"),
@@ -70,6 +73,8 @@ def line_kw(key, **override):
         kw.update(marker=s["marker"], ms=3.2)
     if key == "nash":
         kw.update(mfc="white", mew=1.0)
+    if key == "nash_eps":
+        kw.update(mfc="0.6", mew=1.0, ms=4.5)
     kw.update(override)
     return kw
 
