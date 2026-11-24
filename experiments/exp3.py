@@ -241,7 +241,8 @@ def main():
     results["lam"] = results["lam"].map(lambda v: v if v == "BR" else f"{float(v):g}")
     keys_cols = ["m", "k", "theta_public", "theta_base", "theta_noisy", "scheme", "lam"]
     wide = results.pivot_table(index=keys_cols, columns="market",
-                               values=["recall", "W", "efficiency", "U_p", "U_others_mean"],
+                               values=["recall", "W", "efficiency", "U_p", "U_others_mean", "lam_p",
+                                       "lam_others_mean"],
                                aggfunc="first")
     deltas = pd.DataFrame({
         "recall_with_p": wide[("recall", "with_p")],
@@ -252,6 +253,11 @@ def main():
         "delta_W": wide[("W", "replaced")] - wide[("W", "with_p")],
         "delta_U_p": wide[("U_p", "replaced")] - wide[("U_p", "with_p")],
         "delta_U_others": wide[("U_others_mean", "replaced")] - wide[("U_others_mean", "with_p")],
+        # The weights behind the best-response rows: noisy seat and the others, in both markets.
+        "lam_p_with_p": wide[("lam_p", "with_p")],
+        "lam_p_replaced": wide[("lam_p", "replaced")],
+        "lam_others_with_p": wide[("lam_others_mean", "with_p")],
+        "lam_others_replaced": wide[("lam_others_mean", "replaced")],
     }).reset_index()
     save_csv(deltas, out / "deltas.csv")
     log("ALL DONE")
