@@ -1,9 +1,10 @@
-"""Figure for experiments/exp2.py: recall and welfare against the shared weight, per m.
+"""Figure for experiments/exp2.py: welfare and recall against the shared weight, per m.
 
 Usage: python plotting/plot_exp2.py [results_name], default exp2.
 Each column is one m. Its cells are the intervals between that pool's tie points, drawn at
-their true lambda widths. (a) is recall minus the all-public recall (the public top m*k).
-(b) is the share of the welfare gap between all-public and the true top m*k that is closed.
+their true lambda widths. (a) is the share of the welfare gap between all-public and the true
+top m*k that is closed. (b) is recall minus the all-public recall (the public top m*k). Each
+panel marks the shared lambda that is best for its own measure.
 """
 
 import sys
@@ -13,7 +14,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from monoculture import lam_breakpoints
-from style import DIVERGING, LAM_LABEL, SERIES, line_kw, load, save, setting
+from style import DIVERGING, LAM_LABEL, SERIES, load, save, setting
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp2"
 
@@ -36,7 +37,8 @@ def interval_cells(g):
     return np.concatenate([[0.0], bp, [1.0]]), g[~is_tie]
 
 
-def panel(fig, ax, w, summary, col, cb_label, title, best_label):
+def panel(fig, ax, w, summary, col, best_col, measure, cb_label, title):
+    # best_col: the summary column with the best shared lambda for this panel's measure.
     ms = sorted(w.m.unique())
     cols = [interval_cells(w[w.m == m].sort_values("lam")) for m in ms]
     lim = max(c[col].max() for _, c in cols)
@@ -59,11 +61,9 @@ def panel(fig, ax, w, summary, col, cb_label, title, best_label):
     ax.scatter(xs[kind == "none"], ne[kind == "none"], marker="X", s=40, color=nash["color"],
                edgecolors="white", lw=0.6, zorder=5)
     opt = SERIES["optimal"]
-    ax.plot(xs, s.lam_opt, color=opt["color"], marker="*", ms=10, mfc=opt["color"], mec="white",
-            mew=0.6, lw=1.0, zorder=6)
-    if col == "recall_gain":
-        best = [cells.lam.iloc[int(np.argmax(cells[col].to_numpy()))] for _, cells in cols]
-        ax.plot(xs, best, **line_kw("recall_best", ms=3, lw=1.0), zorder=4)
+    ax.plot(xs, s[best_col], color=opt["color"], marker="*", ms=10, mfc=opt["color"], mec="white",
+            mew=0.6, lw=1.0, zorder=6, label=f"optimal for {measure}")
+    ax.legend(loc="upper right", handlelength=1.6, borderaxespad=0.3)
     ax.set(xticks=xs, xticklabels=[str(m) for m in ms], xlim=(-0.5, len(ms) - 0.5), ylim=(0, 1),
            xlabel=r"number of firms $m$")
     ax.grid(False)
@@ -80,29 +80,24 @@ def main():
     w = with_gains(sweep)
     r = summary.iloc[0]
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.8), layout="constrained")
-    panel(fig, a, w, summary, "recall_gain", "recall gain over all-public (pp)", "(a) Recall",
-          "best for recall")
-    panel(fig, b, w, summary, "gap_closed", "welfare gap closed vs. all-public (%)", "(b) Welfare",
-          "optimal")
+    panel(fig, a, w, summary, "gap_closed", "lam_opt", "welfare",
+          "welfare gap closed vs. all-public (%)", "(a) Welfare")
+    panel(fig, b, w, summary, "recall_gain", "lam_recall_max", "recall",
+          "recall gain over all-public (pp)", "(b) Recall")
     a.set_ylabel("shared " + LAM_LABEL)
     text = setting(k=r.k, theta_pub=r.theta_public, theta_priv=r.theta_private)
     pool = rf", $n = mk/{r.hire_fraction:g}$)" if "hire_fraction" in summary else rf", $n = {r.n}$)"
     fig.suptitle(f"Every firm uses the same weight {text[:-1]}{pool}")
     nash = SERIES["nash"]
-    handles = [
-        Line2D([0], [0], color=SERIES["optimal"]["color"], marker="*", ms=9, mec="white", lw=1.0,
-               label="optimal"),
-        Line2D([0], [0], **line_kw("recall_best", ms=3, lw=1.0), label=SERIES["recall_best"]["label"]),
-        Line2D([0], [0], color=nash["color"], ls=nash["ls"], marker="D", ms=5, mfc="white",
-               label="symmetric Nash"),
-    ]
+    handles = [Line2D([0], [0], color=nash["color"], ls=nash["ls"], marker="D", ms=5, mfc="white",
+                      label="symmetric Nash")]
     if (summary.nash_kind == "epsilon").any():
         handles.append(Line2D([0], [0], color="none", marker="D", ms=5, mfc="0.6", mec=nash["color"],
                               label=SERIES["nash_eps"]["label"]))
     if (summary.nash_kind == "none").any():
         handles.append(Line2D([0], [0], color="none", marker="X", ms=6, mfc=nash["color"], mec="white",
                               label="no Nash: best response jumps across here"))
-    fig.legend(handles=handles, loc="outside lower center", ncol=2)
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles))
     save(fig, EXP, "heatmaps")
 
 
