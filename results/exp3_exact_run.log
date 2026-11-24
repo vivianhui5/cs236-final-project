@@ -1,0 +1,90 @@
+[     0s] 3015 actions, ms=[2, 3, 4, 6, 8], 5 workers
+[    17s]     with_p m=2 round 1: 2 firm(s) moved, lam_0=0.9794
+[    28s]     with_p m=2 round 2: 0 firm(s) moved, lam_0=0.9794
+[    28s] RUN DONE with_p m=2: converged=True after 2 round(s), lam_0=0.9794, others mean=0.8571 (25s)
+  wrote results\exp3_exact\results.csv (6 rows)
+  wrote results\exp3_exact\trace.csv (2 rows)
+[    38s]     replaced m=2 round 1: 2 firm(s) moved, lam_0=0.8667
+[    49s]     replaced m=2 round 2: 0 firm(s) moved, lam_0=0.8667
+[    49s] RUN DONE replaced m=2: converged=True after 2 round(s), lam_0=0.8667, others mean=0.8571 (21s)
+  wrote results\exp3_exact\results.csv (12 rows)
+  wrote results\exp3_exact\trace.csv (4 rows)
+[    68s]     with_p m=3 round 1: 3 firm(s) moved, lam_0=0.9792
+[    88s]     with_p m=3 round 2: 1 firm(s) moved, lam_0=0.9792
+[   108s]     with_p m=3 round 3: 0 firm(s) moved, lam_0=0.9792
+[   108s] RUN DONE with_p m=3: converged=True after 3 round(s), lam_0=0.9792, others mean=0.8790 (60s)
+  wrote results\exp3_exact\results.csv (18 rows)
+  wrote results\exp3_exact\trace.csv (7 rows)
+[   129s]     replaced m=3 round 1: 3 firm(s) moved, lam_0=0.8571
+[   149s]     replaced m=3 round 2: 1 firm(s) moved, lam_0=0.8571
+[   170s]     replaced m=3 round 3: 0 firm(s) moved, lam_0=0.8571
+[   170s] RUN DONE replaced m=3: converged=True after 3 round(s), lam_0=0.8571, others mean=0.8790 (62s)
+  wrote results\exp3_exact\results.csv (24 rows)
+  wrote results\exp3_exact\trace.csv (10 rows)
+[   205s]     with_p m=4 round 1: 4 firm(s) moved, lam_0=0.9796
+[   239s]     with_p m=4 round 2: 0 firm(s) moved, lam_0=0.9796
+[   239s] RUN DONE with_p m=4: converged=True after 2 round(s), lam_0=0.9796, others mean=0.9247 (69s)
+  wrote results\exp3_exact\results.csv (30 rows)
+  wrote results\exp3_exact\trace.csv (12 rows)
+[   273s]     replaced m=4 round 1: 4 firm(s) moved, lam_0=0.8462
+[   306s]     replaced m=4 round 2: 0 firm(s) moved, lam_0=0.8462
+[   306s] RUN DONE replaced m=4: converged=True after 2 round(s), lam_0=0.8462, others mean=0.9247 (66s)
+  wrote results\exp3_exact\results.csv (36 rows)
+  wrote results\exp3_exact\trace.csv (14 rows)
+[   394s]     with_p m=6 round 1: 6 firm(s) moved, lam_0=0.9794
+[   475s]     with_p m=6 round 2: 0 firm(s) moved, lam_0=0.9794
+[   475s] RUN DONE with_p m=6: converged=True after 2 round(s), lam_0=0.9794, others mean=0.8770 (170s)
+  wrote results\exp3_exact\results.csv (42 rows)
+  wrote results\exp3_exact\trace.csv (16 rows)
+[   554s]     replaced m=6 round 1: 6 firm(s) moved, lam_0=0.8500
+[   632s]     replaced m=6 round 2: 3 firm(s) moved, lam_0=0.8505
+[   709s]     replaced m=6 round 3: 0 firm(s) moved, lam_0=0.8505
+[   709s] RUN DONE replaced m=6: converged=True after 3 round(s), lam_0=0.8505, others mean=0.8637 (233s)
+  wrote results\exp3_exact\results.csv (48 rows)
+  wrote results\exp3_exact\trace.csv (19 rows)
+[   843s]     with_p m=8 round 1: 8 firm(s) moved, lam_0=0.9792
+[   980s]     with_p m=8 round 2: 0 firm(s) moved, lam_0=0.9792
+[   980s] RUN DONE with_p m=8: converged=True after 2 round(s), lam_0=0.9792, others mean=0.8678 (271s)
+  wrote results\exp3_exact\results.csv (54 rows)
+  wrote results\exp3_exact\trace.csv (21 rows)
+[  1122s]     replaced m=8 round 1: 8 firm(s) moved, lam_0=0.9010
+[  1254s]     replaced m=8 round 2: 4 firm(s) moved, lam_0=0.8500
+[  1390s]     replaced m=8 round 3: 4 firm(s) moved, lam_0=0.8500
+[  1527s]     replaced m=8 round 4: 4 firm(s) moved, lam_0=0.8333
+[  1663s]     replaced m=8 round 5: 4 firm(s) moved, lam_0=0.8500
+[     0s] 3015 actions, ms=[2, 3, 4, 6, 8], 3 workers
+[     0s] imported finished run with_p m=2 from results.csv
+[     0s] imported finished run replaced m=2 from results.csv
+[     0s] imported finished run with_p m=3 from results.csv
+[     0s] imported finished run replaced m=3 from results.csv
+[     0s] imported finished run with_p m=4 from results.csv
+[     0s] imported finished run replaced m=4 from results.csv
+[     0s] imported finished run with_p m=6 from results.csv
+[     0s] imported finished run replaced m=6 from results.csv
+[     0s] imported finished run with_p m=8 from results.csv
+[     0s] skip with_p m=2 (already done)
+[     0s] skip replaced m=2 (already done)
+[     0s] skip with_p m=3 (already done)
+[     0s] skip replaced m=3 (already done)
+[     0s] skip with_p m=4 (already done)
+[     0s] skip replaced m=4 (already done)
+[     0s] skip with_p m=6 (already done)
+[     0s] skip replaced m=6 (already done)
+[     0s] skip with_p m=8 (already done)
+[   193s]     replaced m=8 round 1: 8 firm(s) moved, lam_0=0.9010
+[   387s]     replaced m=8 round 2: 4 firm(s) moved, lam_0=0.8500
+[   568s]     replaced m=8 round 3: 4 firm(s) moved, lam_0=0.8500
+[   732s]     replaced m=8 round 4: 4 firm(s) moved, lam_0=0.8333
+[   896s]     replaced m=8 round 5: 4 firm(s) moved, lam_0=0.8500
+[  7149s]     replaced m=8 round 6: 4 firm(s) moved, lam_0=0.8333
+[  7336s]     replaced m=8 round 7: 4 firm(s) moved, lam_0=0.8500
+[  7514s]     replaced m=8 round 8: 4 firm(s) moved, lam_0=0.8333
+[  8114s]     replaced m=8 round 9: 4 firm(s) moved, lam_0=0.8500
+[  8299s]     replaced m=8 round 10: 4 firm(s) moved, lam_0=0.8333
+  wrote results\exp3_exact\results.csv (60 rows)
+  wrote results\exp3_exact\trace.csv (31 rows)
+[  8299s] RUN DONE replaced m=8: converged=False after 10 round(s), lam_0=0.8333, others mean=0.8687 (8298s)
+  wrote results\exp3_exact\results.csv (60 rows)
+  wrote results\exp3_exact\trace.csv (31 rows)
+  wrote results\exp3_exact\deltas.csv (30 rows)
+[  8299s] ALL DONE

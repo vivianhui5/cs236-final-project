@@ -5,12 +5,14 @@ ranking) and `replaced` (firm 0's private ranking redrawn at the normal accuracy
 Harm from the noisy firm = recall(replaced) - recall(with_p), where recall is the
 share of the true top ell = m candidates who are hired (per-trial `overlap` / ell).
 
-Writes to results/exp3_heterogeneous/figures/:
+Usage: python plotting/plot_exp3_harm.py [results_name], default exp3_heterogeneous.
+Writes to results/<results_name>/figures/:
   harm_main.*       (a) recall lost to the noisy firm vs m, per scheme; (b) chosen weights
   harm_incidence.*  change in the noisy firm's and the other firms' hire value
 """
 
 import json
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -18,9 +20,10 @@ import pandas as pd
 from matplotlib.lines import Line2D
 
 from common import load
+from monoculture import lam_actions
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
-EXP = "exp3_heterogeneous"
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp3_heterogeneous"
 MINUS = "−"
 
 C_BR = "#eb6834"
@@ -94,8 +97,8 @@ def br_label(results):
     lams = [[float(x) for x in s.split(";")] for s in br.lams]
     noisy = [l[0] for l in lams]
     others = [v for l in lams for v in l[1:]]
-    return (rf"firm-specific (best response): noisy firm $\lambda$ = {min(noisy):g}–{max(noisy):g}, "
-            rf"others {min(others):g}–{max(others):g}")
+    return (rf"firm-specific (best response): noisy firm $\lambda$ = {min(noisy):.3g}–{max(noisy):.3g}, "
+            rf"others {min(others):.3g}–{max(others):.3g}")
 
 
 def scheme_handles(keys, br_text="firm-specific (best response)"):
@@ -111,6 +114,13 @@ def scheme_handles(keys, br_text="firm-specific (best response)"):
 
 def pp_axis(ax):
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{round(100 * v, 2):g}".replace("-", MINUS)))
+
+
+def action_text(cfg):
+    if "lam_step" in cfg:
+        return rf"on the grid $\lambda\in\{{0, {cfg['lam_step']:g}, \ldots, 1\}}$"
+    count = len(lam_actions(cfg["n"], ties=not cfg.get("no_ties", False)))
+    return f"over all {count} distinct weights (exact action set)"
 
 
 def fig_main(results, d, cfg):
@@ -183,8 +193,8 @@ def fig_main(results, d, cfg):
     off_scale = f"{100 * worst.min():.0f} to {100 * worst.max():.0f}".replace("-", MINUS)
     lines = [
         rf"$\theta_{{\mathrm{{pub}}}}={cfg['theta_public']:.2f}$, $n={cfg['n']}$, $k=1$. "
-        r"Equal: every firm uses the same $\lambda$. Firm-specific: each firm best-responds on the grid "
-        r"$\lambda\in\{0, 0.05, \ldots, 1\}$; per-firm values in (c).",
+        r"Equal: every firm uses the same $\lambda$. Firm-specific: each firm best-responds "
+        + action_text(cfg) + "; per-firm values in (c).",
         r"Harm = recall with the noisy firm's ranking redrawn at normal accuracy minus recall with it "
         rf"(zero for equal $\lambda=1$ by construction). (a) omits equal $\lambda=0$ ({off_scale} pp).",
     ]

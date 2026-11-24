@@ -1,4 +1,9 @@
-"""Heatmaps of Kendall-tau change from blending two Mallows rankings."""
+"""Heatmaps of Kendall-tau change from blending two Mallows rankings.
+
+Usage: python plotting/plot_exp4_blend_kendall.py [results_name], default exp4_blend_kendall.
+"""
+
+import sys
 
 import matplotlib as mpl
 import numpy as np
@@ -12,7 +17,7 @@ from matplotlib.colors import ListedColormap, TwoSlopeNorm
 
 load, save = common.load, common.save
 
-EXP = "exp4_blend_kendall"
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp4_blend_kendall"
 
 
 def _square(summary, column):

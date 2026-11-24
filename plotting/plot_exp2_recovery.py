@@ -8,7 +8,13 @@ Writes three figures to results/exp2_fixed_fraction/figures/:
   recovery_main.*      share of the public ranking's misses fixed, recall, best lambda
   recovery_firms_vs_hires.*   same total hires, more firms vs more hires per firm
   recovery_heatmap.*   recall gain over public for every (m, lambda)
+
+Usage: python plotting/plot_exp2_recovery.py [results_name], default exp2_fixed_fraction.
+For exact-action runs (experiments/exp2_exact.py, which writes summary.csv with lam_nash)
+only the heatmaps are drawn, from the single (k, theta_private, hire_fraction) in the run.
 """
+
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -16,9 +22,10 @@ import pandas as pd
 from matplotlib.lines import Line2D
 
 from common import load
+from monoculture import lam_breakpoints
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
-EXP = "exp2_fixed_fraction"
+EXP = sys.argv[1] if len(sys.argv) > 1 else "exp2_fixed_fraction"
 MAIN_FRACTION = 0.2  # hire fraction shown in the single-config panels
 MINUS = "−"
 
@@ -282,8 +289,93 @@ def fig_heatmap(sweep):
     save(fig, "recovery_heatmaps")
 
 
+def exact_heatmap_data(sweep):
+    w = sweep.copy()
+    w["rec"] = w.overlap / (w.m * w.k)
+    pub = w[np.isclose(w.lam, 1)].set_index("m")
+    w["recall_gain"] = w.rec - w.m.map(pub.rec)
+    w["gap_closed"] = (w.W - w.m.map(pub.W)) / (w.W / w.efficiency - w.m.map(pub.W))
+    return w
+
+
+def draw_exact_heatmap(fig, ax, w, summary, col, cb_label, title, unit):
+    """Each m is one column. Its cells are the intervals between that pool's tie points,
+    drawn at their true lambda widths; zero-width tie points are not drawn."""
+    ms = sorted(w.m.unique())
+    cols = []
+    for m in ms:
+        g = w[w.m == m].sort_values("lam")
+        bp = lam_breakpoints(int(g.n.iloc[0]))
+        cells = g[~np.isin(g.lam, bp)]
+        cols.append((np.concatenate([[0.0], bp, [1.0]]), cells[col].to_numpy(), g))
+    vals = np.concatenate([c[1] for c in cols])
+    lim = vals.max()
+    for i, (edges, v, _) in enumerate(cols):
+        im = ax.pcolormesh([i - 0.5, i + 0.5], edges, v[:, None], cmap="RdBu", vmin=-lim, vmax=lim,
+                           shading="flat")
+    xs = np.arange(len(ms))
+    best = [g.lam.iloc[int(np.argmax(g[col].to_numpy()))] for _, _, g in cols]
+    ax.plot(xs, best, color="k", marker="*", ms=7, lw=0.8, zorder=4)
+    s = summary.set_index("m").reindex(ms)
+    exact = s.nash_found.to_numpy(bool)
+    # No exact symmetric Nash: the best response jumps across lambda between two adjacent
+    # actions; mark the middle of that bracket.
+    ne = np.where(exact, s.lam_nash, (s.bracket_lo + s.bracket_hi) / 2)
+    ax.plot(xs, ne, color="white", lw=2.4, zorder=2)
+    ax.plot(xs, ne, color="k", lw=0.9, ls="--", zorder=3)
+    ax.scatter(xs[exact], ne[exact], s=30, c="white", edgecolors="k", lw=0.9, zorder=5)
+    ax.scatter(xs[~exact], ne[~exact], s=30, c="0.6", edgecolors="k", lw=0.9, zorder=5)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([str(m) for m in ms])
+    ax.set_xlim(-0.5, len(ms) - 0.5)
+    ax.set_ylim(0, 1)
+    ax.set_xlabel(r"number of firms $m$")
+    ax.set_ylabel(r"shared weight on public ranking $\lambda$")
+    ax.grid(False)
+    cb = fig.colorbar(im, ax=ax, fraction=0.06, extend="min" if vals.min() < -lim else "neither")
+    cb.set_label(cb_label)
+    cb.formatter = plt.FuncFormatter(
+        lambda v, _: "0" if abs(v) < 1e-9 else f"{100 * v:+.0f}{unit}".replace("-", MINUS))
+    cb.update_ticks()
+    ax.set_title(title, loc="left", fontsize=8.5)
+
+
+def fig_heatmap_exact(sweep, summary):
+    w = exact_heatmap_data(sweep)
+    r = summary.iloc[0]
+    setting = (rf"($k={r.k}$, $\theta_{{\mathrm{{pub}}}}={r.theta_public:g}$, "
+               rf"$\theta_{{\mathrm{{priv}}}}={r.theta_private:g}$, $f={r.hire_fraction:g}$)")
+    recall = ("recall_gain", "recall gain over public (pp)", "")
+    welfare = ("gap_closed", "welfare gap closed vs. public", "%")
+    handles = [
+        Line2D([0], [0], color="k", marker="*", ms=7, lw=0.8, label=r"best $\lambda$ for this measure"),
+        Line2D([0], [0], color="k", ls="--", lw=0.9, marker="o", ms=5, mfc="white",
+               label=r"symmetric Nash $\lambda$ (exact)"),
+    ]
+    if not summary.nash_found.all():
+        handles.append(Line2D([0], [0], color="none", marker="o", ms=5, mfc="0.6", mec="k",
+                              label="no symmetric Nash: best response jumps across here"))
+    for (col, cb_label, unit), title, name in ((recall, "Recall gain", "recovery_heatmap"),
+                                               (welfare, "Welfare gap closed", "recovery_heatmap_welfare")):
+        fig, ax = plt.subplots(figsize=(3.4, 3.0), layout="constrained")
+        draw_exact_heatmap(fig, ax, w, summary, col, cb_label, f"{title} {setting}", unit)
+        fig.legend(handles=handles, loc="outside lower center", ncol=1, frameon=False, fontsize=6.5)
+        save(fig, name)
+
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 2.7), layout="constrained")
+    draw_exact_heatmap(fig, a, w, summary, recall[0], recall[1], "(a) Recall gain over public", recall[2])
+    draw_exact_heatmap(fig, b, w, summary, welfare[0], welfare[1], "(b) Welfare gap closed", welfare[2])
+    b.set_ylabel("")
+    fig.suptitle(f"Shared weight vs. number of firms {setting}, exact weights", fontsize=8.5)
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), frameon=False, fontsize=7)
+    save(fig, "recovery_heatmaps")
+
+
 def main():
     sweep = load(EXP, "sweep.csv")
+    if "lam_nash" in load(EXP, "summary.csv").columns:
+        fig_heatmap_exact(sweep, load(EXP, "summary.csv"))
+        return
     d = recovery_table(sweep)
     fig_main(d)
     fig_firms_vs_hires(d)
