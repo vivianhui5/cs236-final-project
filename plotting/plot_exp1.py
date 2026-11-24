@@ -1,7 +1,7 @@
-"""Figures for experiments/exp1.py: heatmaps, summary, and Figure 1.
+"""Figures for experiments/exp1.py: welfare, summary, and heatmaps.
 
 Usage: python plotting/plot_exp1.py [results_name], default exp1.
-Figure 1 and the summary read summary.csv only. The heatmaps need grid.csv (gitignored).
+welfare.png and summary.png read summary.csv only. The heatmaps need grid.csv (gitignored).
 """
 
 import json
@@ -18,7 +18,7 @@ from style import (INK, MUTED, SEQUENTIAL, SERIES, broken_scale, fmt_theta, hand
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1"
 HEATMAP_THETAS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
-# Figure 1 panel (a): one y-axis, linear above BREAK (%), compressed below it for all-private.
+# welfare.png panel (a): one y-axis, linear above BREAK (%), compressed below it for all-private.
 BREAK = -4.0
 
 
@@ -98,7 +98,7 @@ def summary_figure(s, n, k):
     save(fig, EXP, "summary")
 
 
-def figure1(s):
+def welfare_figure(s):
     s = s.sort_values("theta_private")
     x = s.theta_private.to_numpy()
     pct = lambda w: 100 * (np.asarray(w) / s.W_public.to_numpy() - 1)
@@ -161,7 +161,7 @@ def figure1(s):
     axG.axhline(0, color=SERIES["public"]["color"], lw=0.6, zorder=1)
     axG.plot(x, gap, color=INK, lw=1.2, drawstyle="steps-mid", zorder=3)
     axG.set_ylim(-0.03, max(np.nanmax(gap), se.max()) * 1.25)
-    axG.set_ylabel("difference\n(pp)")
+    axG.set_ylabel(r"$W^{\mathrm{opt}} - W^{\mathrm{NE}}$ (pp)")
     axG.set_title(r"Nash shortfall: $W(\lambda^{\mathrm{opt}}) - W(\lambda^{\mathrm{NE}})$, % of $W(\mathbf{1})$",
                   loc="left", fontsize=8)
 
@@ -173,9 +173,9 @@ def figure1(s):
     axD.plot(x, dlam, color=INK, lw=1.2, drawstyle="steps-mid", zorder=3)
     span = max(np.nanmax(np.abs(dlam)), 0.02) * 1.35
     axD.set_ylim(-span, span)
-    axD.set_ylabel("difference\n" + r"($\lambda$)")
-    axD.set_title(r"Gap between the $\lambda^{\mathrm{NE}}$ and $\lambda^{\mathrm{opt}}$ bands"
-                  r"  ($>0$: Nash leans public)", loc="left", fontsize=8)
+    axD.set_ylabel(r"$\lambda^{\mathrm{NE}} - \lambda^{\mathrm{opt}}$")
+    axD.set_title(r"Gap between the $\lambda^{\mathrm{NE}}$ and $\lambda^{\mathrm{opt}}$ bands",
+                  loc="left", fontsize=8)
 
     xlabel = rf"private accuracy $\theta_{{\mathrm{{priv}}}}$  ($\theta_{{\mathrm{{pub}}}} = {s.theta_public.iloc[0]:g}$)"
     for ax in (axG, axD):
@@ -183,13 +183,13 @@ def figure1(s):
         ax.set_xlabel(xlabel)
     fig.legend(handles=[handle(k) for k in ("optimal", "nash", "public", "private")],
                loc="outside upper center", ncol=4, handlelength=2.4, columnspacing=1.4)
-    save(fig, EXP, "fig1_welfare")
+    save(fig, EXP, "welfare")
 
 
 def main():
     cfg = json.loads(results_path(EXP, "config.json").read_text())
     summary = load(EXP, "summary.csv")
-    figure1(summary)
+    welfare_figure(summary)
     summary_figure(summary.sort_values("theta_private"), cfg["n"], cfg["k"])
     if results_path(EXP, "grid.csv").exists():
         grid = load(EXP, "grid.csv")
