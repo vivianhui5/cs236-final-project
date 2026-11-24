@@ -48,14 +48,14 @@ def percent_points(ax):
         lambda v, _: f"{round(100 * v, 2):g}".replace("-", "−")))
 
 
-def mark_unsettled(ax, d, col, br, markets):
+def mark_unsettled(ax, d, col, br, markets, above):
     # "ε" above the best-response point where the dynamics settled only as an epsilon-Nash
     # ("†" where they did not settle) in any of the markets that point uses.
     for m, g in br[br.market.isin(markets)].groupby("m"):
         kinds = set(g.nash_kind)
         if kinds != {"exact"}:
             y = d[(d.key == "BR") & (d.m == m)][col].iloc[0]
-            ax.annotate("†" if "none" in kinds else "ε", (m, y), xytext=(0, -13),
+            ax.annotate("†" if "none" in kinds else "ε", (m, y), xytext=(0, 7 if above else -13),
                         textcoords="offset points", ha="center", fontsize=9,
                         color=SERIES["best_response"]["color"])
 
@@ -76,12 +76,14 @@ def main():
     scheme_lines(a, d, "vs_public", shown, colors)
     a.axhline(0, **line_kw("public", lw=1.0))
     a.set(ylabel="recall vs. all-public (pp)", title="(a) Recall with the noisy firm")
-    mark_unsettled(a, d, "vs_public", br, ["with_p"])
+    mark_unsettled(a, d, "vs_public", br, ["with_p"], above=True)
+    lo, hi = a.get_ylim()
+    a.set_ylim(lo, hi + 0.08 * (hi - lo))  # room for the ε above the top line
     # (b) How much the noisy firm costs.
     scheme_lines(b, d, "harm", equal + ["BR"], colors)
     b.axhline(0, **line_kw("public", lw=1.0))
     b.set(ylabel="recall lost (pp)", title="(b) Recall lost to the noisy firm")
-    mark_unsettled(b, d, "harm", br, ["with_p", "replaced"])
+    mark_unsettled(b, d, "harm", br, ["with_p", "replaced"], above=False)
     for ax in (a, b):
         percent_points(ax)
         ax.set_xticks(ms)

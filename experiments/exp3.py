@@ -39,7 +39,7 @@ def parse_args():
     p.add_argument("--ms", type=ints, default="2,3,4,6,8")
     p.add_argument("--k", type=int, default=1)
     p.add_argument("--theta-public", type=float, default=1.0)
-    p.add_argument("--theta-base", type=float, default=0.25)
+    p.add_argument("--theta-base", type=float, default=0.5)
     p.add_argument("--theta-noisy", type=floats, default="0.05")
     p.add_argument("--equal-lams", type=floats, default="0,0.25,0.5,0.75,1")
     p.add_argument("--values", default="gaussian")

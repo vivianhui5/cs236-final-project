@@ -9,7 +9,7 @@
   ],
   "k": 1,
   "theta_public": 1.0,
-  "theta_base": 0.25,
+  "theta_base": 0.5,
   "theta_noisy": [
     0.05
   ],
@@ -25,10 +25,10 @@
   "max_rounds": 10,
   "trials": 5000,
   "seed": 0,
-  "workers": 12,
+  "workers": 4,
   "chunks_per_worker": 4,
   "out": "exp3",
-  "fresh": true,
+  "fresh": false,
   "quick": false,
-  "timestamp": "2026-11-24 15:42:57"
+  "timestamp": "2026-11-24 17:09:25"
 }
