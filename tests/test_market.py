@@ -1,6 +1,8 @@
+from fractions import Fraction
+
 import numpy as np
 
-from monoculture import Market
+from monoculture import Market, lam_actions
 from monoculture.values import expected_order_statistics
 
 
@@ -37,6 +39,44 @@ def test_coupled_replacement_matches_fresh_market():
     fresh = Market(n=10, k=1, theta_public=1.0, theta_private=[0.5, 0.5], trials=1000, seed=4)
     assert (replaced.pos_private == fresh.pos_private).all()
     assert (market.pos_private[1] != replaced.pos_private[1]).any()
+
+
+def _reference_hire(market, lams):
+    # Plain-Python spec of the hiring rule, with exact rational scores. On its turn a
+    # firm takes the untaken candidate with the lowest lam * public + (1 - lam) * private,
+    # ties going to the lower value in that firm's tie-break permutation.
+    lams = [Fraction(lam).limit_denominator(10_000) for lam in lams]
+    picks = np.empty((market.trials, market.ell), dtype=np.int64)
+    for t in range(market.trials):
+        taken = set()
+        for turn in range(market.ell):
+            j = market.order[t, turn]
+            best = min(
+                (c for c in range(market.n) if c not in taken),
+                key=lambda c: (lams[j] * market.pos_public[t, c]
+                               + (1 - lams[j]) * market.pos_private[j, t, c],
+                               market._tiebreak[j, t, c]),
+            )
+            taken.add(best)
+            picks[t, turn] = best
+    return picks
+
+
+def test_hiring_matches_reference_implementation():
+    n = 8
+    market = Market(n=n, k=2, theta_public=1.0, theta_private=[0.3, 0.6, 0.1], trials=300, seed=7)
+    rng = np.random.default_rng(0)
+    acts = lam_actions(n)
+    profiles = [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [0.5, 0.5, 0.5]]  # 0.5 is a tie point
+    profiles += [list(rng.choice(acts, size=3)) for _ in range(5)]
+    for lams in profiles:
+        picks = market.hire(lams)
+        assert (picks == _reference_hire(market, lams)).all(), lams
+        out = market.evaluate(lams)
+        vals = market.ev[picks]
+        for j in range(3):
+            assert np.isclose(out.utility[j], (vals * (market.order == j)).sum(axis=1).mean())
+        assert np.isclose(out.welfare, out.utility.sum())
 
 
 def test_order_statistics_sanity():

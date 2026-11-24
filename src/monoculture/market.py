@@ -1,5 +1,6 @@
 # S_j(i) = lam_j * pi_A[i] + (1 - lam_j) * pi_j[i], lower better.
-# lam is the weight on the public ranking. Ties broken at random.
+# lam is the weight on the public ranking. Tied scores go to the candidate with the
+# lower value in that firm's random tie-break permutation (fixed per firm per trial).
 # Pick order: random shuffle of k copies of each firm (e.g. 112212122112).
 # Rankings, tie-breaks, and the pick order are drawn once.
 
