@@ -47,7 +47,9 @@ Run scripts from the repo root with the venv Python. `make setup` creates `.venv
 
 On the saved run the blend beats both corners at every accuracy, and all-public is never Nash. The symmetric optimum puts about 0.63 on public at `theta_private = 0.5`, falls to about 0.56 by 0.65, and drops to about 0.46 from 0.71 on. The symmetric Nash matches it except at 0.53 to 0.54 (one action higher, a welfare loss well under 1 SE) and from 0.71 to 0.87, where it stays at 0.52 to 0.56, more weight on public, and loses up to 2.3 SEs of welfare. Wherever the two differ, Nash leans public. Welfare over all-public is +3.4% at 0.5, +6.3% at 0.7, and +10.3% at 1.0. Recall at the optimum rises from 0.68 to 0.74, against 0.66 for the public top 2. Tie actions never raise the welfare optimum by more than 0.05 SE, so the optimum is not a knife-edge artifact.
 
-**exp2, `experiments/exp2.py`.** The saved run is `make exp2`: hire fraction `f = 0.2` so `n = m*k/f`, `m` in {1, 2, 3, 4, 6, 8}, `k = 1`, `theta_public = 1`, `theta_private = 0.5`, 5k trials. Every firm uses the same lambda. The sweep records welfare at every exact shared lambda, then bisects for a symmetric Nash. Writes `results/exp2/{sweep,probes,summary}.csv`. Checkpoints in `parts/` let a killed run resume.
+**exp2, `experiments/exp2.py`.** Every firm uses the same lambda. Defaults are the saved run, so `make exp2` passes no flags: hire fraction `f = 0.2`, so `n = m*k/f`; `m` in {1, 2, 3, 4, 6, 8}, `k = 1`, `theta_public = 1`, `theta_private = 0.5`, 5k trials. `--fixed-n N` uses pool size `N` for every `m` instead and writes `results/exp2_fixed_n/`. The sweep scores every shared lambda action. Then it bisects for a symmetric Nash: `BR(lam)` is the best action for one firm while the other `m - 1` stay at `lam`, with the deviant's utility averaged over which seat deviates. `BR(lam) - lam` is at least 0 at the bottom of the action list and at most 0 at the top, so bisection on its sign over the sorted actions finds where it crosses, in about log2(actions) probes. It starts from `lam_opt` and stops at the first epsilon-Nash. If it narrows to two adjacent actions and neither is Nash, the best response jumps across the diagonal there: `nash_found` is false and `bracket_lo`, `bracket_hi` record the pair. Bisection finds at most one crossing, so other symmetric equilibria can exist. Writes `results/exp2/{sweep,probes,summary}.csv`. Checkpoints in `parts/` (gitignored) let a killed run resume.
+
+On the saved run the shared optimum beats both corners at every `m` (by 3 to 17 SEs) and all-public is never Nash. `lam_opt` is about 0.63 for `m` = 1 and 2, and 0.56 to 0.58 for `m` = 3 to 8. The gain over all-public shrinks from 3.9% at `m = 2` to 0.6% at `m = 8`. The symmetric Nash equals `lam_opt` at `m` = 1 and 2, and sits one or more actions higher (0.61 to 0.64, leaning public) at `m` = 4 and 8, with a welfare shortfall under 1 SE. At `m` = 3 and 6 there is no shared epsilon-Nash; the best response jumps across a bracket about 0.002 wide, again above `lam_opt`. Recall at `lam_opt` beats the public top `m*k` at every `m`, by 0.5 to 2.2 points.
 
 **exp3, `experiments/exp3.py`.** Firm 0 is the inaccurate one (`theta_noisy = 0.05`). The other firms have `theta_base = 0.25`. `theta_public = 1`, `k = 1`, `n = 50`, `m` in {2, 3, 4, 6, 8}, 5k trials. Two schemes: `equal`, one shared lambda from `--equal-lams`, and `accuracy_aware`, best-response dynamics started from all-public, one firm at a time on the exact actions. Each scheme is run on coupled markets: `with_p`, and `replaced` (firm 0's private ranking regenerated at `theta_base`). `delta_p = recall(replaced) - recall(with_p)`. Positive means the inaccurate firm lowered recall. Checkpoints live in `runs/`. `converged` false means the dynamics did not settle. Do not drop those rows.
 
@@ -65,7 +67,7 @@ make exp4
 make plots
 ```
 
-`make plots` redraws exp2, exp3, and exp4 from the committed CSVs, then exp1 if `results/exp1/grid.csv` exists. Flags are argparse. Lists are comma-separated.
+`make plots` redraws every figure from the committed CSVs. The exp1 heatmaps are skipped when `results/exp1/grid.csv` is missing. Flags are argparse. Lists are comma-separated.
 
 ## Tests
 
@@ -76,7 +78,7 @@ make plots
 - `pos[:, :ell] < ell` in `public_baseline` counts how many of the true top `ell` candidates sit in the public top `ell`. Columns are candidates in true order.
 - Recall uses `picks < ell` because candidate ids below `ell` are exactly the true top `ell`.
 - Exact best responses break utility ties toward the lower lambda.
-- exp2 skipping a config with `m*k > n` is intentional.
+- exp2 skipping a config with `m*k > n` (only possible with `--fixed-n`) is intentional.
 - The insertion sampler's `0 ** 0` at infinite theta (dispersion 0) is 1 in NumPy and is what makes that theta return the true ranking. Leave it.
 
 ## Adding an experiment
