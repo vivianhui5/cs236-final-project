@@ -1,12 +1,14 @@
 """Kendall tau of a blend of two Mallows rankings. Writes results/exp4_blend_kendall/{grid,summary}.csv."""
 
 import argparse
+import os
 import time
+from multiprocessing import Pool
 
 import numpy as np
 import pandas as pd
 
-from monoculture.game import lam_grid
+from monoculture.game import lam_actions, lam_breakpoints, lam_cell, lam_grid
 from monoculture.io import results_dir, save_config, save_csv
 from monoculture.mallows import kendall_tau_distance, sample_mallows
 
@@ -22,6 +24,10 @@ def parse_args():
     p.add_argument("--lam-step", type=float, default=0.01)
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--lam-exact", action="store_true",
+                   help="use every distinct lambda behavior (interval midpoints and tie points)")
+    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--out", default="exp4_blend_kendall")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -67,73 +73,116 @@ def _mean_se(x, axis):
     return x.mean(axis=axis), x.std(axis=axis) / np.sqrt(x.shape[axis])
 
 
-def main():
-    args = parse_args()
-    if args.quick:
-        args.trials, args.theta_step, args.lam_step = 1_000, 0.5, 0.25
-        args.theta_min, args.theta_max = 0.5, 2.0
-    out = results_dir("exp4_blend_kendall")
-    save_config(out, args)
-
+def setup(args):
     thetas = lin_grid(args.theta_min, args.theta_max, args.theta_step)
-    lams = lam_grid(args.lam_step)
-    lam_eq = float(lams[int(np.argmin(np.abs(lams - 0.5)))])
-    i_eq = int(np.argmin(np.abs(lams - lam_eq)))
-
+    lams = lam_actions(args.n) if args.lam_exact else lam_grid(args.lam_step)
     rng = np.random.default_rng(args.seed)
     # One uniform matrix per ranking, shared across thetas, as in Market.with_private_theta.
     # The two rankings stay independent, including on the diagonal.
     u1 = rng.random((args.trials, args.n))
     u2 = rng.random((args.trials, args.n))
     tie = rng.permuted(np.tile(np.arange(args.n), (args.trials, 1)), axis=1)
-    pos1 = {float(th): sample_mallows(float(th), u1) for th in thetas}
-    pos2 = {float(th): sample_mallows(float(th), u2) for th in thetas}
-    tau1 = {th: kendall_tau_distance(pos) for th, pos in pos1.items()}
-    tau2 = {th: kendall_tau_distance(pos) for th, pos in pos2.items()}
+    return thetas, lams, u1, u2, tie
+
+
+def run_row(job):
+    # Every theta2 for one theta1. Rebuilds the same draws from the seed.
+    args, th1, part = job
+    if part.exists():
+        return th1, 0.0, True
+    t0 = time.time()
+    thetas, lams, u1, u2, tie = setup(args)
+    i_eq = int(np.argmin(np.abs(lams - 0.5)))
+    lam_eq = float(lams[i_eq])
+    ties = set(lam_breakpoints(args.n).tolist()) if args.lam_exact else set()
+    is_int = np.array([lam not in ties for lam in lams])
+    pos1 = sample_mallows(th1, u1)
+    tau1 = kendall_tau_distance(pos1)
+    t1_mean, t1_se = _mean_se(tau1, axis=0)
+    rows, summaries = [], []
+    for th2 in thetas:
+        th2 = float(th2)
+        pos2 = sample_mallows(th2, u2)
+        tau2 = kendall_tau_distance(pos2)
+        per_trial = blend_taus(pos1, pos2, lams, tie)
+        ref = reference_tau(th1, th2, tau1, tau2)
+        delta = ref[None, :] - per_trial
+        tau_mean, tau_se = _mean_se(per_trial, axis=1)
+        delta_mean, delta_se = _mean_se(delta, axis=1)
+        ref_mean = float(ref.mean())
+        t2_mean, t2_se = _mean_se(tau2, axis=0)
+        # Lower tau is better. Ties break toward the lower lambda, as in best_response.
+        i_best = int(np.argmin(tau_mean))
+        for i, lam in enumerate(lams):
+            rows.append({
+                "n": args.n, "theta1": th1, "theta2": th2, "lam": float(lam),
+                "lam_tie": not is_int[i],
+                "tau1": float(t1_mean), "tau2": float(t2_mean), "tau_ref": ref_mean,
+                "tau": float(tau_mean[i]), "tau_se": float(tau_se[i]),
+                "delta": float(delta_mean[i]), "delta_se": float(delta_se[i]),
+                "rel": float(delta_mean[i] / ref_mean),
+            })
+        summary = {
+            "n": args.n, "trials": args.trials,
+            "theta1": th1, "theta2": th2,
+            "tau1": float(t1_mean), "tau1_se": float(t1_se),
+            "tau2": float(t2_mean), "tau2_se": float(t2_se),
+            "tau_ref": ref_mean,
+            "lam_eq": lam_eq,
+            "tau_eq": float(tau_mean[i_eq]), "tau_eq_se": float(tau_se[i_eq]),
+            "delta_eq": float(delta_mean[i_eq]), "delta_eq_se": float(delta_se[i_eq]),
+            "rel_eq": float(delta_mean[i_eq] / ref_mean),
+            "lam_best": float(lams[i_best]),
+            "tau_best": float(tau_mean[i_best]), "tau_best_se": float(tau_se[i_best]),
+            "delta_best": float(delta_mean[i_best]), "delta_best_se": float(delta_se[i_best]),
+            "rel_best": float(delta_mean[i_best] / ref_mean),
+        }
+        if args.lam_exact:
+            lo, hi, is_tie = lam_cell(args.n, lams[i_best])
+            # Best over interval actions only, for comparison with the tie points.
+            j = int(np.flatnonzero(is_int)[np.argmin(tau_mean[is_int])])
+            summary.update({
+                "lam_best_lo": lo, "lam_best_hi": hi, "lam_best_is_tie": is_tie,
+                "lam_best_int": float(lams[j]), "tau_best_int": float(tau_mean[j]),
+                "delta_best_int": float(delta_mean[j]),
+            })
+        summaries.append(summary)
+    tmp = part.with_suffix(".tmp")
+    with open(tmp, "wb") as f:
+        pd.to_pickle((rows, summaries), f)
+    os.replace(tmp, part)
+    return th1, time.time() - t0, False
+
+
+def main():
+    args = parse_args()
+    if args.quick:
+        args.trials, args.theta_step, args.lam_step = 1_000, 0.5, 0.25
+        args.theta_min, args.theta_max = 0.5, 2.0
+    out = results_dir(args.out)
+    parts = out / "parts"
+    parts.mkdir(exist_ok=True)
+    save_config(out, args)
+    thetas, lams, *_ = setup(args)
+    print(f"{len(thetas)} theta1 rows x {len(thetas)} theta2, {len(lams)} lambdas, "
+          f"{args.workers} workers", flush=True)
+
+    jobs = [(args, float(th), parts / f"theta1_{th:.4f}.pkl") for th in thetas]
+    start = time.time()
+    with Pool(args.workers) as pool:
+        for i, (th1, secs, cached) in enumerate(pool.imap_unordered(run_row, jobs), 1):
+            note = "cached" if cached else f"{secs:.0f}s"
+            print(f"[{i}/{len(jobs)}] theta1={th1:.2f} done ({note}), "
+                  f"elapsed {time.time() - start:.0f}s", flush=True)
 
     rows, summaries = [], []
-    start = time.time()
-    for th1 in thetas:
-        th1 = float(th1)
-        for th2 in thetas:
-            th2 = float(th2)
-            per_trial = blend_taus(pos1[th1], pos2[th2], lams, tie)
-            ref = reference_tau(th1, th2, tau1[th1], tau2[th2])
-            delta = ref[None, :] - per_trial
-            tau_mean, tau_se = _mean_se(per_trial, axis=1)
-            delta_mean, delta_se = _mean_se(delta, axis=1)
-            ref_mean = float(ref.mean())
-            t1_mean, t1_se = _mean_se(tau1[th1], axis=0)
-            t2_mean, t2_se = _mean_se(tau2[th2], axis=0)
-            # Lower tau is better. Ties break toward the lower lambda, as in best_response.
-            i_best = int(np.argmin(tau_mean))
-            for i, lam in enumerate(lams):
-                rows.append({
-                    "n": args.n, "theta1": th1, "theta2": th2, "lam": float(lam),
-                    "tau1": float(t1_mean), "tau2": float(t2_mean), "tau_ref": ref_mean,
-                    "tau": float(tau_mean[i]), "tau_se": float(tau_se[i]),
-                    "delta": float(delta_mean[i]), "delta_se": float(delta_se[i]),
-                    "rel": float(delta_mean[i] / ref_mean),
-                })
-            summaries.append({
-                "n": args.n, "trials": args.trials,
-                "theta1": th1, "theta2": th2,
-                "tau1": float(t1_mean), "tau1_se": float(t1_se),
-                "tau2": float(t2_mean), "tau2_se": float(t2_se),
-                "tau_ref": ref_mean,
-                "lam_eq": lam_eq,
-                "tau_eq": float(tau_mean[i_eq]), "tau_eq_se": float(tau_se[i_eq]),
-                "delta_eq": float(delta_mean[i_eq]), "delta_eq_se": float(delta_se[i_eq]),
-                "rel_eq": float(delta_mean[i_eq] / ref_mean),
-                "lam_best": float(lams[i_best]),
-                "tau_best": float(tau_mean[i_best]), "tau_best_se": float(tau_se[i_best]),
-                "delta_best": float(delta_mean[i_best]), "delta_best_se": float(delta_se[i_best]),
-                "rel_best": float(delta_mean[i_best] / ref_mean),
-            })
-        print(f"  theta1={th1:.2f} done ({time.time() - start:.0f}s)")
-
+    for _, _, part in jobs:
+        r, s_ = pd.read_pickle(part)
+        rows += r
+        summaries += s_
     save_csv(pd.DataFrame(rows), out / "grid.csv")
     save_csv(pd.DataFrame(summaries), out / "summary.csv")
+    print(f"done in {time.time() - start:.0f}s", flush=True)
 
 
 if __name__ == "__main__":

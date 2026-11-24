@@ -1,0 +1,29 @@
+{
+  "n": 50,
+  "hire_fraction": 0.2,
+  "ms": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    8
+  ],
+  "ks": [
+    1
+  ],
+  "theta_public": 1.0,
+  "theta_private": [
+    0.5
+  ],
+  "values": "gaussian",
+  "no_ties": false,
+  "trials": 5000,
+  "seed": 0,
+  "workers": 14,
+  "chunks_per_worker": 3,
+  "cache_mb": 64,
+  "out": "exp2_exact_fixed_fraction",
+  "quick": false,
+  "timestamp": "2026-11-24 11:22:32"
+}

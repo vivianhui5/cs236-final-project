@@ -1,6 +1,10 @@
 """Paper Figure 1: welfare and weights of the four symmetric strategies vs private accuracy.
 
 Usage: plot_fig1_welfare.py [results_name]
+
+For an exact-action run (experiments/exp1_exact.py, grid has lam1_tie), each weight is drawn
+with a band over its plateau: the neighboring actions whose outcomes are identical in every
+trial. The weight-difference strip is then the gap between the two plateaus, 0 if they overlap.
 """
 
 import json
@@ -12,6 +16,7 @@ import pandas as pd
 from matplotlib.lines import Line2D
 
 from common import load
+from monoculture import lam_cell
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_video_shared"
@@ -55,7 +60,17 @@ def line_kw(key):
     return {k: v for k, v in STYLE[key].items() if k != "label"}
 
 
-def symmetric_points(g: pd.DataFrame) -> dict:
+def plateau(lams, keys, i, n):
+    # Widest run of neighbors of action i with identical outcome keys, as a lambda range.
+    lo = hi = i
+    while lo > 0 and all(k[lo - 1] == k[i] for k in keys):
+        lo -= 1
+    while hi < len(lams) - 1 and all(k[hi + 1] == k[i] for k in keys):
+        hi += 1
+    return lam_cell(n, lams[lo])[0], lam_cell(n, lams[hi])[1]
+
+
+def symmetric_points(g: pd.DataFrame, n=None) -> dict:
     """Symmetric optimum and symmetric Nash of the seat-averaged game on one theta's grid."""
     lams = np.sort(g.lam1.unique())
     U1 = g.pivot(index="lam1", columns="lam2", values="U1").loc[lams, lams].to_numpy()
@@ -71,7 +86,12 @@ def symmetric_points(g: pd.DataFrame) -> dict:
     if nash.size == 0:
         nash = np.array([int(np.argmin(gain))])
     i_ne = int(nash[np.argmax(w_diag[nash])])
-    return dict(
+    extra = {}
+    if n is not None:
+        keys = [np.diag(U1), np.diag(U2)]
+        extra = dict(zip(["opt_lo", "opt_hi"], plateau(lams, keys, i_opt, n)))
+        extra.update(zip(["ne_lo", "ne_hi"], plateau(lams, keys, i_ne, n)))
+    return dict(**extra,
         lam_opt=lams[i_opt], W_opt=w_diag[i_opt],
         lam_ne=lams[i_ne], W_ne=w_diag[i_ne], exact_ne=bool(gain[i_ne] <= 1e-12),
         W_public=W[-1, -1], W_private=W[0, 0],
@@ -90,7 +110,9 @@ def break_marks(top, bottom, size=0.012):
 def main():
     grid = load(EXP, "grid.csv")
     cfg = json.loads((RESULTS_DIR / EXP / "config.json").read_text())
-    rows = [dict(theta=th, **symmetric_points(g)) for th, g in grid.groupby("theta_private")]
+    exact = "lam1_tie" in grid.columns
+    n = cfg["n"] if exact else None
+    rows = [dict(theta=th, **symmetric_points(g, n)) for th, g in grid.groupby("theta_private")]
     df = pd.DataFrame(rows).sort_values("theta")
     # All-private comes from summary.csv: a run with --lam-min > 0 has no (0, 0) cell in grid.csv.
     summary = load(EXP, "summary.csv")
@@ -149,6 +171,12 @@ def main():
     # Panel B: the weights themselves.
     axB.axhline(1, **line_kw("public"), zorder=2)
     axB.axhline(0, **line_kw("private"), zorder=2)
+    if exact:
+        for key, color in (("ne", COLORS["nash"]), ("opt", COLORS["opt"])):
+            axB.fill_between(x, df[f"{key}_lo"], df[f"{key}_hi"], color=color, alpha=0.18, lw=0,
+                             step="mid", zorder=1)
+        axB.text(x[0] + 0.015 * (x[-1] - x[0]), 0.06, "bands: weights with identical outcomes", fontsize=6.5,
+                 color="0.35", ha="left", va="bottom")
     axB.plot(x, df.lam_ne, **line_kw("nash"), zorder=3, markevery=every)
     axB.plot(x, df.lam_opt, **line_kw("opt"), zorder=4, markevery=every)
     axB.set_ylim(-0.06, 1.06)
@@ -173,21 +201,31 @@ def main():
     axA.tick_params(labelbottom=False)
 
     # Strip under (b): how far the Nash weight sits from the optimal weight.
-    dlam = (df.lam_ne - df.lam_opt).to_numpy()
     axD.axhline(0, color=COLORS["public"], lw=0.6, zorder=1)
-    for sgn in (1, -1):
-        axD.axhline(sgn * lam_step, color="0.6", lw=0.6, ls=":", zorder=1)
-    # Label in the half of the strip the curve uses less, away from the lines.
-    side = -1 if (dlam > 0).sum() >= (dlam < 0).sum() else 1
-    axD.text(0.99, 0.04 if side < 0 else 0.96, f"dotted: ± one grid step ({lam_step:g})",
-             transform=axD.transAxes, fontsize=6.5, color="0.4",
-             ha="right", va="bottom" if side < 0 else "top")
+    if exact:
+        # Gap between the two plateaus: 0 when they overlap, else the distance between edges.
+        above = np.maximum(df.ne_lo - df.opt_hi, 0)
+        below = np.minimum(df.ne_hi - df.opt_lo, 0)
+        dlam = (above + below).to_numpy()
+    else:
+        dlam = (df.lam_ne - df.lam_opt).to_numpy()
+        for sgn in (1, -1):
+            axD.axhline(sgn * lam_step, color="0.6", lw=0.6, ls=":", zorder=1)
+        # Label in the half of the strip the curve uses less, away from the lines.
+        side = -1 if (dlam > 0).sum() >= (dlam < 0).sum() else 1
+        axD.text(0.99, 0.04 if side < 0 else 0.96, f"dotted: ± one grid step ({lam_step:g})",
+                 transform=axD.transAxes, fontsize=6.5, color="0.4",
+                 ha="right", va="bottom" if side < 0 else "top")
     axD.plot(x, dlam, color="#0b0b0b", lw=1.2, drawstyle="steps-mid", zorder=3)
-    span = max(abs(dlam).max(), lam_step) * 1.35
+    span = max(abs(dlam).max(), 0.02 if exact else lam_step) * 1.35
     axD.set_ylim(-span, span)
     axD.set_ylabel("difference\n" + r"($\lambda$)")
-    axD.set_title(r"Weight difference: $\lambda^{\mathrm{NE}} - \lambda^{\mathrm{opt}}$"
-                  r"  ($>0$: Nash leans public)", loc="left", fontsize=8)
+    if exact:
+        axD.set_title(r"Weight gap between the $\lambda^{\mathrm{NE}}$ and $\lambda^{\mathrm{opt}}$ bands"
+                      r"  ($>0$: Nash leans public)", loc="left", fontsize=8)
+    else:
+        axD.set_title(r"Weight difference: $\lambda^{\mathrm{NE}} - \lambda^{\mathrm{opt}}$"
+                      r"  ($>0$: Nash leans public)", loc="left", fontsize=8)
     axB.tick_params(labelbottom=False)
 
     xlabel = rf"private accuracy $\theta_{{\mathrm{{priv}}}}$  ($\theta_{{\mathrm{{pub}}}} = {cfg['theta_public']:g}$)"

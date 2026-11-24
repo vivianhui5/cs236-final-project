@@ -1,0 +1,55 @@
+51 theta_private levels, 111 actions, 12321 profiles each, 7 workers
+[1/51] theta_private=0.54 done (50s), elapsed 52s
+[2/51] theta_private=0.50 done (50s), elapsed 52s
+[3/51] theta_private=0.53 done (50s), elapsed 52s
+[4/51] theta_private=0.52 done (50s), elapsed 52s
+[5/51] theta_private=0.51 done (51s), elapsed 52s
+[6/51] theta_private=0.55 done (50s), elapsed 52s
+[7/51] theta_private=0.56 done (50s), elapsed 52s
+[8/51] theta_private=0.58 done (49s), elapsed 101s
+[9/51] theta_private=0.60 done (49s), elapsed 101s
+[10/51] theta_private=0.57 done (49s), elapsed 102s
+[11/51] theta_private=0.63 done (49s), elapsed 102s
+[12/51] theta_private=0.59 done (49s), elapsed 102s
+[13/51] theta_private=0.61 done (49s), elapsed 102s
+[14/51] theta_private=0.62 done (50s), elapsed 102s
+[15/51] theta_private=0.64 done (50s), elapsed 152s
+[16/51] theta_private=0.65 done (50s), elapsed 152s
+[17/51] theta_private=0.68 done (50s), elapsed 152s
+[18/51] theta_private=0.66 done (51s), elapsed 152s
+[19/51] theta_private=0.69 done (51s), elapsed 152s
+[20/51] theta_private=0.67 done (51s), elapsed 153s
+[21/51] theta_private=0.70 done (51s), elapsed 153s
+[22/51] theta_private=0.71 done (49s), elapsed 201s
+[23/51] theta_private=0.72 done (50s), elapsed 201s
+[24/51] theta_private=0.74 done (49s), elapsed 202s
+[25/51] theta_private=0.73 done (50s), elapsed 202s
+[26/51] theta_private=0.75 done (49s), elapsed 202s
+[27/51] theta_private=0.76 done (49s), elapsed 202s
+[28/51] theta_private=0.77 done (50s), elapsed 202s
+[29/51] theta_private=0.78 done (47s), elapsed 248s
+[30/51] theta_private=0.79 done (47s), elapsed 249s
+[31/51] theta_private=0.81 done (47s), elapsed 249s
+[32/51] theta_private=0.80 done (47s), elapsed 249s
+[33/51] theta_private=0.83 done (47s), elapsed 249s
+[34/51] theta_private=0.82 done (47s), elapsed 249s
+[35/51] theta_private=0.84 done (47s), elapsed 250s
+[36/51] theta_private=0.85 done (48s), elapsed 296s
+[37/51] theta_private=0.86 done (48s), elapsed 297s
+[38/51] theta_private=0.87 done (48s), elapsed 297s
+[39/51] theta_private=0.89 done (48s), elapsed 297s
+[40/51] theta_private=0.88 done (48s), elapsed 297s
+[41/51] theta_private=0.90 done (48s), elapsed 297s
+[42/51] theta_private=0.91 done (48s), elapsed 298s
+[43/51] theta_private=0.92 done (49s), elapsed 346s
+[44/51] theta_private=0.93 done (49s), elapsed 346s
+[45/51] theta_private=0.94 done (49s), elapsed 346s
+[46/51] theta_private=0.95 done (49s), elapsed 346s
+[47/51] theta_private=0.96 done (49s), elapsed 347s
+[48/51] theta_private=0.97 done (49s), elapsed 347s
+[49/51] theta_private=0.98 done (49s), elapsed 347s
+[50/51] theta_private=0.99 done (38s), elapsed 384s
+[51/51] theta_private=1.00 done (38s), elapsed 384s
+  wrote results\exp1_exact\grid.csv (628371 rows)
+  wrote results\exp1_exact\summary.csv (102 rows)
+done in 403s

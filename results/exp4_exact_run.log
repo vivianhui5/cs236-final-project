@@ -1,0 +1,24 @@
+20 theta1 rows x 20 theta2, 111 lambdas, 10 workers
+[1/20] theta1=0.10 done (29s), elapsed 30s
+[2/20] theta1=0.20 done (29s), elapsed 30s
+[3/20] theta1=0.30 done (29s), elapsed 30s
+[4/20] theta1=0.70 done (29s), elapsed 30s
+[5/20] theta1=0.40 done (29s), elapsed 30s
+[6/20] theta1=0.90 done (29s), elapsed 31s
+[7/20] theta1=0.50 done (29s), elapsed 31s
+[8/20] theta1=0.80 done (29s), elapsed 31s
+[9/20] theta1=1.00 done (29s), elapsed 31s
+[10/20] theta1=0.60 done (29s), elapsed 31s
+[11/20] theta1=1.50 done (28s), elapsed 58s
+[12/20] theta1=1.20 done (28s), elapsed 58s
+[13/20] theta1=1.10 done (28s), elapsed 58s
+[14/20] theta1=1.40 done (28s), elapsed 58s
+[15/20] theta1=1.30 done (28s), elapsed 59s
+[16/20] theta1=1.60 done (28s), elapsed 59s
+[17/20] theta1=1.90 done (28s), elapsed 59s
+[18/20] theta1=1.70 done (28s), elapsed 59s
+[19/20] theta1=1.80 done (28s), elapsed 59s
+[20/20] theta1=2.00 done (28s), elapsed 59s
+  wrote results\exp4_blend_kendall_exact\grid.csv (44400 rows)
+  wrote results\exp4_blend_kendall_exact\summary.csv (400 rows)
+done in 60s
