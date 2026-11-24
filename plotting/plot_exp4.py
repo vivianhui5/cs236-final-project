@@ -1,9 +1,10 @@
 """Figure for experiments/exp4.py: does blending two Mallows rankings get closer to the truth?
 
 Usage: python plotting/plot_exp4.py [results_name], default exp4.
-Only theta_1 >= theta_2 is drawn (ranking 1 is the more accurate one); the other half mirrors it.
+Ranking 1 is drawn as the public ranking (x, theta_pub) and ranking 2 as the private one
+(y, theta_priv). Only theta_pub >= theta_priv is drawn; the other half mirrors it.
 (a) and (b): Kendall-tau inversions removed relative to the more accurate ranking, in percent,
-at equal weight (lambda = 0.5) and at the best lambda. (c): the best lambda, the weight on ranking 1.
+at equal weight (lambda = 0.5) and at the best lambda. (c): the best lambda, the weight on public.
 """
 
 import sys
@@ -31,7 +32,8 @@ def heat(ax, thetas, z, cmap, norm):
     lo, hi = thetas[0] - step / 2, thetas[-1] + step / 2
     im = ax.imshow(z, origin="lower", extent=[lo, hi, lo, hi], cmap=cmap, norm=norm,
                    interpolation="nearest")
-    ax.set(xlabel=f"ranking 1 accuracy {theta('1')}", ylabel=f"ranking 2 accuracy {theta('2')}")
+    ticks = np.arange(0.5, thetas[-1] + 1e-9, 0.5)
+    ax.set(xlabel=theta("pub"), ylabel=theta("priv"), xticks=ticks, yticks=ticks)
     ax.grid(False)
     return im
 
@@ -65,7 +67,7 @@ def main():
              extend="min" if np.nanmin(eq) < -top else "neither")
     im = heat(c, thetas, lam, SEQUENTIAL, plt.Normalize(np.nanmin(lam), 1.0))
     c.set_title(r"(c) The best $\lambda$", loc="left")
-    colorbar(fig, im, c, r"weight on ranking 1", lambda v, _: f"{v:.2f}")
+    colorbar(fig, im, c, r"$\lambda_{\mathrm{pub}}$", lambda v, _: f"{v:.2f}")
     r = s.iloc[0]
     fig.suptitle(f"Blending two independent Mallows rankings {setting(n=r.n)}")
     save(fig, EXP, "blend")
