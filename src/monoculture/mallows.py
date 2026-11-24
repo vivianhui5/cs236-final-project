@@ -20,7 +20,8 @@ def sample_mallows(theta, uniforms):
     # creating i - p inversions, with probability ∝ dispersion ** (i - p).
     # Column 0 of `uniforms` (T, n) is unused: candidate 0 has only one slot.
     # Same `uniforms` with a larger theta puts every candidate in the same or a later
-    # slot, so the Kendall tau of each trial can only fall (tested).
+    # slot, so the Kendall tau (count) of each trial can only fall (tested). The set of
+    # inverted pairs can still change: a pair can be inverted at the larger theta only.
     dispersion = float(dispersion_from_theta(theta))
     T, n = uniforms.shape
     pos = np.zeros((T, n), dtype=np.int64)
