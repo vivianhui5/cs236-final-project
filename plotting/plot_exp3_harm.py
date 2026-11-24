@@ -71,7 +71,6 @@ def paired(results):
     """One row per (m, scheme): metrics in the with_p and replaced markets side by side."""
     r = results.copy()
     r["key"] = r.apply(scheme_key, axis=1)
-    r["recall"] = r.overlap / (r.m * r.k)
     wide = r.pivot_table(index=["m", "key"], columns="market",
                          values=["recall", "W", "U_p", "U_others_mean"])
     wide.columns = [f"{a}_{b}" for a, b in wide.columns]

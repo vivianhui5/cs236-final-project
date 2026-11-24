@@ -32,8 +32,8 @@ def describe(market, lams, cfg, scheme, lam_label, which, converged=True):
         "lams": ";".join(f"{x:g}" for x in lams), "converged": converged,
         "W": o.welfare, "W_se": o.welfare_se, "efficiency": o.efficiency,
         "U_p": o.utility[P], "U_others_mean": float(o.utility[others].mean()),
-        "overlap": o.overlap, "jaccard": o.jaccard, "jaccard_se": o.jaccard_se,
-        "jaccard_public_topk": market.public_baseline()["jaccard"],
+        "overlap": o.overlap, "recall": o.recall, "recall_se": o.recall_se,
+        "recall_public_topk": market.public_baseline()["recall"],
     }
 
 
@@ -243,11 +243,11 @@ def main():
     results["lam"] = results["lam"].map(lambda v: v if v == "BR" else f"{float(v):g}")
     keys_cols = ["m", "k", "theta_public", "theta_base", "theta_noisy", "scheme", "lam"]
     wide = results.pivot_table(index=keys_cols, columns="market",
-                               values=["jaccard", "W", "efficiency", "U_others_mean"], aggfunc="first")
+                               values=["recall", "W", "efficiency", "U_others_mean"], aggfunc="first")
     deltas = pd.DataFrame({
-        "jaccard_with_p": wide[("jaccard", "with_p")],
-        "jaccard_replaced": wide[("jaccard", "replaced")],
-        "delta_p": wide[("jaccard", "replaced")] - wide[("jaccard", "with_p")],
+        "recall_with_p": wide[("recall", "with_p")],
+        "recall_replaced": wide[("recall", "replaced")],
+        "delta_p": wide[("recall", "replaced")] - wide[("recall", "with_p")],
         "W_with_p": wide[("W", "with_p")],
         "W_replaced": wide[("W", "replaced")],
         "delta_W": wide[("W", "replaced")] - wide[("W", "with_p")],

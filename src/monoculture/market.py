@@ -24,8 +24,8 @@ class Outcome:
     welfare_se: float
     efficiency: float  # welfare / value of the true top mk
     overlap: float  # |true top-mk ∩ hired|
-    jaccard: float
-    jaccard_se: float
+    recall: float  # overlap / mk
+    recall_se: float
 
 
 class Market:
@@ -115,7 +115,7 @@ class Market:
         per_dm = np.stack([(vals * (self.order == j)).sum(axis=1) for j in range(self.m)], axis=1)
         welfare = per_dm.sum(axis=1)
         overlap = (picks < self.ell).sum(axis=1)
-        jac = overlap / (2 * self.ell - overlap)
+        recall = overlap / self.ell
         sqrt_t = np.sqrt(self.trials)
         return Outcome(
             lams=tuple(lams),
@@ -125,18 +125,18 @@ class Market:
             welfare_se=float(welfare.std(ddof=1) / sqrt_t),
             efficiency=float(welfare.mean() / self.max_welfare),
             overlap=float(overlap.mean()),
-            jaccard=float(jac.mean()),
-            jaccard_se=float(jac.std(ddof=1) / sqrt_t),
+            recall=float(recall.mean()),
+            recall_se=float(recall.std(ddof=1) / sqrt_t),
         )
 
     def public_baseline(self):
         # Top mk of the public ranking vs the true top mk.
         overlap = (self.pos_public[:, : self.ell] < self.ell).sum(axis=1)
-        jac = overlap / (2 * self.ell - overlap)
+        recall = overlap / self.ell
         return {
             "overlap": float(overlap.mean()),
-            "jaccard": float(jac.mean()),
-            "jaccard_se": float(jac.std(ddof=1) / np.sqrt(self.trials)),
+            "recall": float(recall.mean()),
+            "recall_se": float(recall.std(ddof=1) / np.sqrt(self.trials)),
         }
 
     def _check_lams(self, lams):

@@ -86,7 +86,7 @@ def _work(task):
             out.append({"lam": float(x), "W": o.welfare, "W_se": o.welfare_se,
                         "efficiency": o.efficiency, "U_mean": float(o.utility.mean()),
                         "U0": float(o.utility[0]), "U0_se": float(o.utility_se[0]),
-                        "overlap": o.overlap, "jaccard": o.jaccard, "jaccard_se": o.jaccard_se})
+                        "overlap": o.overlap, "recall": o.recall, "recall_se": o.recall_se})
         else:
             lams = [float(x)] + [lam_shared] * (m - 1)
             out.append(float(market.evaluate(lams).utility[0]))
@@ -120,7 +120,7 @@ def run_config(pool, args, key, part, n_chunks, log):
         s = pd.DataFrame(rows)
         for c, v in reversed(list(cfg.items())):
             s.insert(0, c, v)
-        s["jaccard_public_topk"] = public["jaccard"]
+        s["recall_public_topk"] = public["recall"]
         atomic_pickle(s, sweep_file)
     log(f"  m={m} k={k} theta={theta_p:g} n={n}: sweep of {len(acts)} actions done")
 
@@ -182,10 +182,10 @@ def run_config(pool, args, key, part, n_chunks, log):
         "bracket_lo": float(acts[lo]) if nash_i is None and lo >= 0 else float("nan"),
         "bracket_hi": float(acts[hi]) if nash_i is None and hi < len(acts) else float("nan"),
         "n_br_probes": len(probes),
-        "jaccard_public_topk": public["jaccard"],
-        "jaccard_all_public": pub.jaccard, "jaccard_all_private": priv.jaccard,
-        "jaccard_at_opt": opt.jaccard,
-        "jaccard_max": s.jaccard.max(), "lam_jaccard_max": s.lam.iloc[int(s.jaccard.idxmax())],
+        "recall_public_topk": public["recall"],
+        "recall_all_public": pub.recall, "recall_all_private": priv.recall,
+        "recall_at_opt": opt.recall,
+        "recall_max": s.recall.max(), "lam_recall_max": s.lam.iloc[int(s.recall.idxmax())],
     }
     atomic_pickle({"sweep": s, "probes": pr, "summary": summary}, part)
     note = f"Nash lam={summary['lam_nash']:.4f}" if nash_i is not None else \

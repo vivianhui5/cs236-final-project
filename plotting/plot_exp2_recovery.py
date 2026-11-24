@@ -54,9 +54,8 @@ def save(fig, name):
 
 def exact_heatmap_data(sweep):
     w = sweep.copy()
-    w["rec"] = w.overlap / (w.m * w.k)
     pub = w[np.isclose(w.lam, 1)].set_index("m")
-    w["recall_gain"] = w.rec - w.m.map(pub.rec)
+    w["recall_gain"] = w.recall - w.m.map(pub.recall)
     w["gap_closed"] = (w.W - w.m.map(pub.W)) / (w.W / w.efficiency - w.m.map(pub.W))
     return w
 

@@ -27,7 +27,7 @@ def main():
         axes[0, col].axhline(0, c="k", lw=0.8)
         axes[1, col].axhline(0, c="k", lw=0.8)
         axes[0, col].set_title(f"less accurate DM: $\\theta_p$={fmt_theta(theta_n)}")
-        axes[0, col].set_ylabel(r"$\Delta_p$ = J(replaced) − J(with p)")
+        axes[0, col].set_ylabel(r"$\Delta_p$ = recall(replaced) − recall(with p)")
         axes[1, col].set_ylabel("W(replaced) − W(with p)")
         axes[1, col].set_xlabel("number of decision makers m")
     axes[0, 0].legend(fontsize=7)

@@ -16,7 +16,7 @@ def test_perfect_rankings_hire_true_top():
     market = Market(n=10, k=2, theta_public=np.inf, theta_private=[np.inf, np.inf], trials=200)
     out = market.evaluate([0.3, 0.9])
     assert np.isclose(out.efficiency, 1.0)
-    assert np.isclose(out.jaccard, 1.0)
+    assert np.isclose(out.recall, 1.0)
 
 
 def test_all_public_hires_public_top_set():
@@ -24,7 +24,7 @@ def test_all_public_hires_public_top_set():
     picks = market.hire([1.0, 1.0])
     expected = np.argsort(market.pos_public, axis=1)[:, :4]
     assert (np.sort(picks, axis=1) == np.sort(expected, axis=1)).all()
-    assert np.isclose(market.evaluate(1.0).jaccard, market.public_baseline()["jaccard"])
+    assert np.isclose(market.evaluate(1.0).recall, market.public_baseline()["recall"])
 
 
 def test_symmetric_utilities_when_symmetric():

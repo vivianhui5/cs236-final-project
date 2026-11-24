@@ -51,19 +51,19 @@ def run_config(job):
     market = Market(args.n, args.k, args.theta_public, [theta_p, theta_p], args.values,
                     args.trials, args.seed)
     cols = {c: [] for c in ["lam1", "lam2", "U1", "U2", "U1_se", "U2_se", "W", "W_se",
-                            "efficiency", "overlap", "jaccard", "jaccard_se"]}
+                            "efficiency", "overlap", "recall", "recall_se"]}
     for lam1, lam2 in itertools.product(acts, acts):
         o = market.evaluate([lam1, lam2])
         for c, v in zip(cols, [lam1, lam2, o.utility[0], o.utility[1], o.utility_se[0],
                                o.utility_se[1], o.welfare, o.welfare_se, o.efficiency,
-                               o.overlap, o.jaccard, o.jaccard_se]):
+                               o.overlap, o.recall, o.recall_se]):
             cols[c].append(float(v))
     g = pd.DataFrame(cols)
     for c, v in cfg.items():
         g.insert(0, c, v)
     g["lam1_tie"] = g.lam1.isin(ties)
     g["lam2_tie"] = g.lam2.isin(ties)
-    g["jaccard_public_topk"] = market.public_baseline()["jaccard"]
+    g["recall_public_topk"] = market.public_baseline()["recall"]
     tmp = part.with_suffix(".tmp")
     g.to_csv(tmp, index=False)
     os.replace(tmp, part)
@@ -77,7 +77,7 @@ def summarize(n, g, label):
     sym = g[g.lam1 == g.lam2]
     sym_opt = sym.loc[sym.W.idxmax()]
     nash = g[g.is_nash]
-    best_j = g.loc[g.jaccard.idxmax()]
+    best_j = g.loc[g.recall.idxmax()]
     lo1, hi1, _ = lam_cell(n, opt.lam1)
     lo2, hi2, _ = lam_cell(n, opt.lam2)
     return {
@@ -95,10 +95,10 @@ def summarize(n, g, label):
         "nash_profiles": ";".join(f"({r.lam1:.6g},{r.lam2:.6g})" for r in nash.itertuples()),
         "W_nash_mean": nash.W.mean() if len(nash) else float("nan"),
         "public_nash": bool(pub.is_nash),
-        "jaccard_public_topk": g.jaccard_public_topk.iloc[0],
-        "jaccard_all_public": pub.jaccard, "jaccard_all_private": priv.jaccard,
-        "jaccard_at_opt": opt.jaccard,
-        "jaccard_max": best_j.jaccard, "lam1_jaccard_max": best_j.lam1, "lam2_jaccard_max": best_j.lam2,
+        "recall_public_topk": g.recall_public_topk.iloc[0],
+        "recall_all_public": pub.recall, "recall_all_private": priv.recall,
+        "recall_at_opt": opt.recall,
+        "recall_max": best_j.recall, "lam1_recall_max": best_j.lam1, "lam2_recall_max": best_j.lam2,
     }
 
 

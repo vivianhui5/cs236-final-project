@@ -15,7 +15,7 @@ The repo is a simulation library plus one script per experiment. Experiments wri
 - Ties in `S` are broken by a fresh random permutation per firm per trial. The integer sort key is `round(score * 1e6) * n + tiebreak`. On these actions the rounded key ties exactly when the rational scores tie.
 - Pick order is one random shuffle of the multiset with `k` copies of each firm. On its turn a firm hires its best-scored remaining candidate.
 - `U_j` is firm `j`'s expected total value hired. `W = sum_j U_j`. `efficiency = W / W_max`, where `W_max` is the expected value of hiring exactly the true top `ell` candidates.
-- Recovery: `overlap = |true top ell ∩ hired|`. Jaccard is `overlap / (2*ell - overlap)`. The public baseline (`Market.public_baseline`) is the top `ell` of the public ranking. That set is the same set the hiring mechanism hires at `lam = 1`.
+- Recovery: `overlap = |true top ell ∩ hired|`. Recall is `overlap / ell`. Both sets have size `ell`, so precision equals recall. Jaccard is not used. The public baseline (`Market.public_baseline`) is the top `ell` of the public ranking. That set is the same set the hiring mechanism hires at `lam = 1`.
 
 ## Randomness
 
@@ -28,7 +28,7 @@ A profile on the action set is Nash when neither firm can strictly raise its own
 ```
 src/monoculture/mallows.py    sampler and Kendall tau
 src/monoculture/values.py     expected order statistics
-src/monoculture/market.py     Market, hiring, welfare, Jaccard
+src/monoculture/market.py     Market, hiring, welfare, recall
 src/monoculture/game.py       lam_breakpoints, lam_actions, lam_cell
 src/monoculture/analysis.py   Nash gains on a saved (lam1, lam2) grid
 src/monoculture/io.py         results dirs, config.json, CSV helpers
@@ -72,7 +72,7 @@ make plots
 ## Things that look like bugs and are not
 
 - `pos[:, :ell] < ell` in `public_baseline` counts how many of the true top `ell` candidates sit in the public top `ell`. Columns are candidates in true order.
-- Jaccard uses `picks < ell` because candidate ids below `ell` are exactly the true top `ell`.
+- Recall uses `picks < ell` because candidate ids below `ell` are exactly the true top `ell`.
 - Exact best responses break utility ties toward the lower lambda.
 - exp2 skipping a config with `m*k > n` is intentional.
 - The insertion sampler's `0 ** 0` at infinite theta (dispersion 0) is 1 in NumPy and is what makes that theta return the true ranking. Leave it.

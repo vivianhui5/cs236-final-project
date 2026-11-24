@@ -13,7 +13,7 @@ This extends Kleinberg and Raghavan, *Algorithmic Monoculture and Social Welfare
 - Firm `j` scores candidate `i` by `S_j(i) = lam_j * public_rank[i] + (1 - lam_j) * private_rank[i]`. Lower is better. **`lam` is the weight on the public ranking.** `lam = 1` is all public. `lam = 0` is all private.
 - The distinct behaviors of that score are finite. Breakpoints are `x / (x + y)` for ranks `x, y` in `1 .. n-1`. Actions are `0`, `1`, one midpoint per open interval, and each breakpoint (`src/monoculture/game.py`).
 - Ties are broken by a fresh random permutation per firm per trial. On its turn a firm hires its best-scored remaining candidate. Pick order is one shuffle of `k` copies of each firm.
-- `W` is total value hired. `efficiency = W / W_max`, where `W_max` is the value of hiring the true top `ell`. Jaccard compares the hired set with that true top set.
+- `W` is total value hired. `efficiency = W / W_max`, where `W_max` is the value of hiring the true top `ell`. Recall is the share of that true top set that gets hired, `overlap / ell`.
 - One `Market` draws rankings, tie-breaks, and the pick order once. Every weight profile is scored on those same draws.
 
 ## Experiments

@@ -33,7 +33,7 @@ def heatmaps(grid, n, thetas):
         br1, br2 = best_response_curves(g)
         opt = g.loc[g.W.idxmax()]
         nash = g[g.is_nash]
-        for row, metric in enumerate(["W", "jaccard"]):
+        for row, metric in enumerate(["W", "recall"]):
             ax = axes[row, col]
             z = cells.pivot(index="lam2", columns="lam1", values=metric).loc[lams, lams].to_numpy()
             im = ax.pcolormesh(edges, edges, z, cmap="viridis", shading="flat")
@@ -48,7 +48,7 @@ def heatmaps(grid, n, thetas):
             ax.set_xlim(0, 1)
             ax.set_ylim(0, 1)
             ax.grid(False)
-            name = "W" if metric == "W" else "Jaccard"
+            name = "W" if metric == "W" else "Recall"
             ax.set_title(f"{name}, $\\theta_{{priv}}$={fmt_theta(theta_p)}")
             ax.set_xlabel(r"$\lambda_1$ (weight on public)")
             ax.set_ylabel(r"$\lambda_2$")
@@ -90,10 +90,10 @@ def summary_plots(summary, grid):
     ax.legend(fontsize=7, ncol=2)
 
     ax = axes[2, 0]
-    ax.plot(x, s.jaccard_at_opt, "-", lw=2, label="at welfare max")
-    ax.plot(x, s.jaccard_max, "--", lw=2, label="best blend")
-    ax.plot(x, s.jaccard_public_topk, ":", c="k", lw=1.5, label="public top-2")
-    ax.set_ylabel("Jaccard with true top-2")
+    ax.plot(x, s.recall_at_opt, "-", lw=2, label="at welfare max")
+    ax.plot(x, s.recall_max, "--", lw=2, label="best blend")
+    ax.plot(x, s.recall_public_topk, ":", c="k", lw=1.5, label="public top-2")
+    ax.set_ylabel("recall of true top-2")
     ax.legend(fontsize=7)
 
     ax = axes[3, 0]
