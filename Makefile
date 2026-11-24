@@ -20,7 +20,6 @@ exp2:
 exp3:
 	$(PY) experiments/exp3.py
 	$(PY) plotting/plot_exp3.py
-	$(PY) plotting/plot_exp3_harm.py
 
 exp4:
 	$(PY) experiments/exp4.py
@@ -30,5 +29,4 @@ plots:
 	$(PY) plotting/plot_exp1.py
 	$(PY) plotting/plot_exp2.py
 	$(PY) plotting/plot_exp3.py
-	$(PY) plotting/plot_exp3_harm.py
 	$(PY) plotting/plot_exp4.py

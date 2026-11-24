@@ -66,8 +66,7 @@ class Market:
         self.ev = expected_order_statistics(values, n)
         self.max_welfare = float(self.ev[: self.ell].sum())
 
-        self._cache = {}
-        self._cache_budget = cache_mb * 2**20
+        self.clear_cache()
 
     def with_private_theta(self, j, theta):
         # Same draws, firm j's private ranking regenerated at `theta`.
@@ -77,9 +76,13 @@ class Market:
         new.theta_private[j] = float(theta)
         new.pos_private = self.pos_private.copy()
         new.pos_private[j] = sample_mallows(theta, self._u_private[j])
-        new._cache = {}
-        new._cache_budget = self._cache_mb * 2**20
+        new.clear_cache()
         return new
+
+    def clear_cache(self):
+        # Score keys are cached per (firm, lambda) up to cache_mb; this frees them.
+        self._cache = {}
+        self._cache_budget = self._cache_mb * 2**20
 
     def _keys(self, j, lam):
         cache_key = (j, round(float(lam), 9))

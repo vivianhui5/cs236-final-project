@@ -1,8 +1,17 @@
-"""One noisy firm, exact lambda actions. Each best response is split across workers.
+"""exp3: one noisy firm. Equal shared weights vs best-response dynamics on the exact actions.
 
-Writes results/exp3/{results,deltas,trace}.csv. Progress is checkpointed in
-results/<out>/runs/ after every firm's best response, so a killed run resumes where
-it stopped. Pass --fresh to discard the checkpoints and start over.
+Firm 0 has private accuracy theta_noisy; the other m-1 firms have theta_base. Every scheme
+runs on two coupled markets: with_p (firm 0 noisy) and replaced (firm 0's private ranking
+regenerated at theta_base from the same uniforms). The difference is the noisy firm's harm.
+
+Best-response dynamics start from all-public and move one firm at a time to its best action.
+A firm moves only when that strictly raises its utility, so a settled profile is an exact
+Nash. If the dynamics are still moving after --max-rounds, they continue with epsilon moves:
+a firm moves only when its gain is more than one standard error of that gain. A profile that
+settles then is an epsilon-Nash. nash_kind records exact, epsilon, or none.
+
+Writes results/exp3/{results,deltas,trace}.csv. Progress is checkpointed in runs/ after every
+firm's best response, so a killed run resumes where it stopped. --fresh starts over.
 """
 
 import argparse
@@ -18,23 +27,10 @@ import pandas as pd
 from monoculture import Market, lam_actions
 from monoculture.io import floats, ints, results_dir, save_config, save_csv
 
-P = 0
+P = 0  # the noisy firm
+TIE = 1e-12  # utility differences this small are rounding, not an improvement
 _ARGS = None
 _MARKET = {}  # at most one market per worker, built on demand
-
-
-def describe(market, lams, cfg, scheme, lam_label, which, converged=True):
-    o = market.evaluate(lams)
-    others = np.arange(market.m) != P
-    return {
-        **cfg, "scheme": scheme, "lam": lam_label, "market": which,
-        "lam_p": lams[P], "lam_others_mean": float(np.mean(np.array(lams)[others])),
-        "lams": ";".join(f"{x:g}" for x in lams), "converged": converged,
-        "W": o.welfare, "W_se": o.welfare_se, "efficiency": o.efficiency,
-        "U_p": o.utility[P], "U_others_mean": float(o.utility[others].mean()),
-        "overlap": o.overlap, "recall": o.recall, "recall_se": o.recall_se,
-        "recall_public_topk": market.public_baseline()["recall"],
-    }
 
 
 def parse_args():
@@ -48,15 +44,30 @@ def parse_args():
     p.add_argument("--equal-lams", type=floats, default="0,0.25,0.5,0.75,1")
     p.add_argument("--values", default="gaussian")
     p.add_argument("--no-ties", action="store_true", help="interval midpoints only")
-    p.add_argument("--max-rounds", type=int, default=10)
+    p.add_argument("--max-rounds", type=int, default=10,
+                   help="rounds of exact moves, then up to as many rounds of epsilon moves")
     p.add_argument("--trials", type=int, default=5_000)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=7)
     p.add_argument("--chunks-per-worker", type=int, default=4)
     p.add_argument("--out", default="exp3")
-    p.add_argument("--fresh", action="store_true", help="ignore and delete saved checkpoints")
+    p.add_argument("--fresh", action="store_true", help="delete saved checkpoints and start over")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
+
+
+def describe(market, lams, cfg, scheme, lam_label, which, kind="exact", rounds=0):
+    o = market.evaluate(lams)
+    others = np.arange(market.m) != P
+    return {
+        **cfg, "scheme": scheme, "lam": lam_label, "market": which,
+        "lam_p": lams[P], "lam_others_mean": float(np.mean(np.array(lams)[others])),
+        "lams": ";".join(f"{x:g}" for x in lams), "nash_kind": kind, "rounds": rounds,
+        "W": o.welfare, "W_se": o.welfare_se, "efficiency": o.efficiency,
+        "U_p": o.utility[P], "U_others_mean": float(o.utility[others].mean()),
+        "overlap": o.overlap, "recall": o.recall, "recall_se": o.recall_se,
+        "recall_public_topk": market.public_baseline()["recall"],
+    }
 
 
 def run_keys(args):
@@ -77,27 +88,35 @@ def _init(args):
 
 
 def _sweep(task):
+    # Firm j's utility at each candidate lambda, the others fixed. Returns the means, this
+    # chunk's best candidate, and the SE of that candidate's per-trial gain over lams[j].
     key, lams, j, cand = task
     if key not in _MARKET:
         _MARKET.clear()  # drop the previous run's market before building the next one
         _MARKET[key] = build_market(_ARGS, key, cache_mb=64)
     market = _MARKET[key]
-    market._cache = {}
-    market._cache_budget = 64 * 2**20
+    market.clear_cache()
     lams = list(lams)
-    out = []
+    stay = market.trial_outcomes(lams)[0][:, j]
+    per_trial = []
     for lam in cand:
-        lams[j] = float(lam)
-        out.append(market.evaluate(lams).utility[j])
-    return out
+        trial = list(lams)
+        trial[j] = float(lam)
+        per_trial.append(market.trial_outcomes(trial)[0][:, j])
+    means = np.array([u.mean() for u in per_trial])
+    b = int(np.argmax(means))
+    diff = per_trial[b] - stay
+    return means, b, float(diff.std(ddof=1) / np.sqrt(len(diff)))
 
 
 def best_response(pool, key, lams, j, acts, n_chunks):
-    chunks = np.array_split(acts, n_chunks)
-    parts = pool.map(_sweep, [(key, tuple(lams), j, c) for c in chunks])
-    u = np.concatenate(parts)
+    # Returns (best lambda, its utility, SE of its gain over the current lambda).
+    res = pool.map(_sweep, [(key, tuple(lams), j, c) for c in np.array_split(acts, n_chunks)])
+    u = np.concatenate([r[0] for r in res])
     i = int(np.argmax(u))  # first maximum, so utility ties break toward the lower lambda
-    return float(acts[i]), float(u[i])
+    starts = np.cumsum([0] + [len(r[0]) for r in res])
+    c = int(np.searchsorted(starts, i, side="right") - 1)  # the chunk that holds the best
+    return float(acts[i]), float(u[i]), res[c][2]
 
 
 def ckpt_path(runs, key):
@@ -117,29 +136,6 @@ def load_ckpt(path):
         return pickle.load(f)
 
 
-def seed_from_csv(out, runs, keys, log):
-    # Import runs that finished before checkpoints existed, from the saved results/trace CSVs.
-    res, tr = out / "results.csv", out / "trace.csv"
-    if not res.exists():
-        return
-    results = pd.read_csv(res)
-    trace = pd.read_csv(tr) if tr.exists() else None
-    for key in keys:
-        path = ckpt_path(runs, key)
-        if path.exists():
-            continue
-        m, t, which = key
-        sel = (results.m == m) & np.isclose(results.theta_noisy, t) & (results.market == which)
-        if not (sel & (results.scheme == "accuracy_aware")).any():
-            continue
-        tr_rows = []
-        if trace is not None:
-            tsel = (trace.m == m) & np.isclose(trace.theta_noisy, t) & (trace.market == which)
-            tr_rows = trace[tsel].to_dict("records")
-        save_ckpt(path, {"done": True, "rows": results[sel].to_dict("records"), "trace": tr_rows})
-        log(f"imported finished run {which} m={m} from results.csv")
-
-
 def write_outputs(out, runs, keys):
     # results.csv holds finished runs; trace.csv also shows rounds of an unfinished run.
     rows, trace = [], []
@@ -156,29 +152,37 @@ def write_outputs(out, runs, keys):
     return rows
 
 
+def should_move(lam_star, lam_now, u_star, u_now, gain_se, phase):
+    # Exact phase: move on any strict improvement beyond rounding. Epsilon phase: only when
+    # the gain is more than one standard error of that gain.
+    margin = TIE if phase == "exact" else max(gain_se, TIE)
+    return lam_star != lam_now and u_star - u_now > margin
+
+
 def dynamics(pool, market, key, acts, n_chunks, max_rounds, log, st, save):
-    # st holds lams, the round, the next firm to move, and the moves so far this round.
-    # It is saved after every firm, so a restart continues mid-round with identical results.
+    # st holds lams, the phase (exact, then epsilon), the round, the next firm to move, and
+    # the moves so far this round. It is saved after every firm, so a restart continues
+    # mid-round with identical results. Returns (lams, nash_kind, total rounds).
     lams = st["lams"]
-    while st["round"] <= max_rounds:
-        rnd = st["round"]
+    while st["round"] <= 2 * max_rounds:
+        rnd, phase = st["round"], ("exact" if st["round"] <= max_rounds else "epsilon")
         for j in range(st["j"], market.m):
             current = market.evaluate(lams).utility[j]
-            lam_star, u_star = best_response(pool, key, lams, j, acts, n_chunks)
-            if u_star > current and lam_star != lams[j]:
+            lam_star, u_star, gain_se = best_response(pool, key, lams, j, acts, n_chunks)
+            if should_move(lam_star, lams[j], u_star, current, gain_se, phase):
                 lams[j] = lam_star
                 st["moved"] += 1
             st["j"] = j + 1
             save()
         moved = st["moved"]
         st["trace"].append({"m": key[0], "theta_noisy": key[1], "market": key[2], "round": rnd,
-                            "moved": moved, "lams": ";".join(f"{x:.6g}" for x in lams)})
-        log(f"    {key[2]} m={key[0]} round {rnd}: {moved} firm(s) moved, lam_0={lams[0]:.4f}")
+                            "phase": phase, "moved": moved, "lams": ";".join(f"{x:.6g}" for x in lams)})
+        log(f"    {key[2]} m={key[0]} round {rnd} ({phase}): {moved} firm(s) moved, lam_0={lams[0]:.4f}")
         st.update(round=rnd + 1, j=0, moved=0)
         save()
         if moved == 0:
-            return lams, True, rnd
-    return lams, False, max_rounds
+            return lams, phase, rnd
+    return lams, "none", 2 * max_rounds
 
 
 def main():
@@ -189,9 +193,8 @@ def main():
     runs = out / "runs"
     runs.mkdir(exist_ok=True)
     if args.fresh:
-        # Remove the old CSVs too, or a later resume would import them as finished runs.
-        for f in [*runs.glob("*.pkl"), *(out / n for n in ("results.csv", "trace.csv", "deltas.csv"))]:
-            f.unlink(missing_ok=True)
+        for f in runs.glob("*.pkl"):
+            f.unlink()
     save_config(out, args)
     acts = lam_actions(args.n, ties=not args.no_ties)
     n_chunks = args.workers * args.chunks_per_worker
@@ -202,9 +205,6 @@ def main():
         print(f"[{time.time() - start:6.0f}s] {msg}", flush=True)
 
     log(f"{len(acts)} actions, ms={args.ms}, {args.workers} workers")
-    if not args.fresh:
-        seed_from_csv(out, runs, keys, log)
-
     with Pool(args.workers, initializer=_init, initargs=(args,)) as pool:
         for key in keys:
             m, theta_noisy, which = key
@@ -226,24 +226,23 @@ def main():
                 lams_txt = ";".join(f"{x:.4g}" for x in st["lams"])
                 log(f"resume {which} m={m} at round {st['round']}, firm {st['j']}, lams={lams_txt}")
             t0 = time.time()
-            lams, converged, rounds = dynamics(pool, market, key, acts, n_chunks, args.max_rounds,
-                                               log, st, lambda: save_ckpt(path, st))
-            row = describe(market, lams, cfg, "accuracy_aware", "BR", which, converged)
-            row["rounds"] = rounds
-            st["rows"].append(row)
+            lams, kind, rounds = dynamics(pool, market, key, acts, n_chunks, args.max_rounds,
+                                          log, st, lambda: save_ckpt(path, st))
+            st["rows"].append(describe(market, lams, cfg, "best_response", "BR", which, kind, rounds))
             st["done"] = True
             save_ckpt(path, st)
             write_outputs(out, runs, keys)
-            log(f"RUN DONE {which} m={m}: converged={converged} after {rounds} round(s), "
+            log(f"RUN DONE {which} m={m}: {kind} Nash after {rounds} round(s), "
                 f"lam_0={lams[0]:.4f}, others mean={np.mean(lams[1:]):.4f} ({time.time() - t0:.0f}s)")
             del market
 
     results = pd.DataFrame(write_outputs(out, runs, keys))
-    # Labels read back from CSV can be numbers, labels made here are strings; unify them.
+    # Labels read back from a checkpoint can be numbers; unify them as strings.
     results["lam"] = results["lam"].map(lambda v: v if v == "BR" else f"{float(v):g}")
     keys_cols = ["m", "k", "theta_public", "theta_base", "theta_noisy", "scheme", "lam"]
     wide = results.pivot_table(index=keys_cols, columns="market",
-                               values=["recall", "W", "efficiency", "U_others_mean"], aggfunc="first")
+                               values=["recall", "W", "efficiency", "U_p", "U_others_mean"],
+                               aggfunc="first")
     deltas = pd.DataFrame({
         "recall_with_p": wide[("recall", "with_p")],
         "recall_replaced": wide[("recall", "replaced")],
@@ -251,6 +250,7 @@ def main():
         "W_with_p": wide[("W", "with_p")],
         "W_replaced": wide[("W", "replaced")],
         "delta_W": wide[("W", "replaced")] - wide[("W", "with_p")],
+        "delta_U_p": wide[("U_p", "replaced")] - wide[("U_p", "with_p")],
         "delta_U_others": wide[("U_others_mean", "replaced")] - wide[("U_others_mean", "with_p")],
     }).reset_index()
     save_csv(deltas, out / "deltas.csv")

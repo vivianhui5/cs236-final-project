@@ -1,6 +1,7 @@
-"""Kendall tau of a blend of two Mallows rankings.
+"""exp4: Kendall tau distance to the truth of a blend of two independent Mallows rankings.
 
-Weights are the exact lambda actions. Writes results/exp4/{grid,summary}.csv.
+No hiring. The blend uses the market's score, lam * rank_1 + (1 - lam) * rank_2, at every exact
+lambda action. Writes results/exp4/{grid,summary}.csv.
 """
 
 import argparse
@@ -14,8 +15,7 @@ import pandas as pd
 from monoculture.game import lam_actions, lam_breakpoints, lam_cell
 from monoculture.io import results_dir, save_config, save_csv
 from monoculture.mallows import kendall_tau_distance, sample_mallows
-
-_SCORE_SCALE = 1_000_000
+from monoculture.market import _SCORE_SCALE
 
 
 def parse_args():
@@ -26,7 +26,7 @@ def parse_args():
     p.add_argument("--theta-step", type=float, default=0.1)
     p.add_argument("--trials", type=int, default=10_000)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--workers", type=int, default=8)
     p.add_argument("--out", default="exp4")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
@@ -43,21 +43,18 @@ def lin_grid(start, stop, step):
 
 
 def blend_taus(pos_a, pos_b, lams, tiebreak):
+    # Kendall tau of the blend at each lambda, shape (lambdas, trials).
     # S = lam * rank_1 + (1 - lam) * rank_2, lower better. lam is the weight on ranking 1.
     # Same integer key as Market, so a tie in S is broken by `tiebreak` and not by argsort.
     lams = np.asarray(lams, dtype=float)
+    trials, n = pos_a.shape
     parts = []
-    for start in range(0, len(lams), 20):
+    for start in range(0, len(lams), 20):  # blocks of 20 lambdas bound the memory use
         block = lams[start:start + 20]
-        n = pos_a.shape[1]
         score = block[:, None, None] * pos_a[None] + (1.0 - block[:, None, None]) * pos_b[None]
         keys = np.rint(score * _SCORE_SCALE).astype(np.int64) * n + tiebreak[None]
-        order = np.argsort(keys, axis=2)
-        pos = np.empty_like(order)
-        n_lam, trials, _ = order.shape
-        pos[np.arange(n_lam)[:, None, None], np.arange(trials)[None, :, None], order] = np.arange(n)
-        inv = pos[:, :, :, None] > pos[:, :, None, :]
-        parts.append(np.triu(inv, k=1).sum(axis=(2, 3)))
+        pos = np.argsort(np.argsort(keys, axis=2), axis=2)  # rank of each candidate in the blend
+        parts.append(kendall_tau_distance(pos.reshape(-1, n)).reshape(len(block), trials))
     return np.concatenate(parts, axis=0)
 
 
@@ -70,7 +67,7 @@ def reference_tau(theta1, theta2, tau1, tau2):
 
 
 def _mean_se(x, axis):
-    return x.mean(axis=axis), x.std(axis=axis) / np.sqrt(x.shape[axis])
+    return x.mean(axis=axis), x.std(axis=axis, ddof=1) / np.sqrt(x.shape[axis])
 
 
 def setup(args):

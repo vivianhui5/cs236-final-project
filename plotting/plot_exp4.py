@@ -1,139 +1,74 @@
-"""Heatmaps of Kendall-tau change from blending two Mallows rankings.
+"""Figure for experiments/exp4.py: does blending two Mallows rankings get closer to the truth?
 
 Usage: python plotting/plot_exp4.py [results_name], default exp4.
+Only theta_1 >= theta_2 is drawn (ranking 1 is the more accurate one); the other half mirrors it.
+(a) and (b): Kendall-tau inversions removed relative to the more accurate ranking, in percent,
+at equal weight (lambda = 0.5) and at the best lambda. (c): the best lambda, the weight on ranking 1.
 """
 
 import sys
 
-import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 
-import common
-
-mpl.rcdefaults()
-
-import matplotlib.pyplot as plt
-from matplotlib.colors import ListedColormap, TwoSlopeNorm
-
-load, save = common.load, common.save
+from style import DIVERGING, SEQUENTIAL, load, save, setting, theta
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp4"
 
 
-def _square(summary, column):
+def lower_triangle(summary, column):
+    # Rows are theta_2, columns theta_1; keep theta_1 >= theta_2.
     thetas = np.sort(summary.theta1.unique())
-    z = summary.pivot(index="theta2", columns="theta1", values=column).loc[thetas, thetas].to_numpy(dtype=float)
+    z = summary.pivot(index="theta2", columns="theta1", values=column).loc[thetas, thetas]
+    z = z.to_numpy(dtype=float, copy=True)
+    i = np.arange(len(thetas))
+    z[i[:, None] > i[None, :]] = np.nan
     return thetas, z
 
 
-def _theta1_better(z):
-    # Rows are theta2, columns are theta1. Keep theta1 >= theta2, the lower triangle.
-    out = np.array(z, dtype=float, copy=True)
-    i = np.arange(out.shape[0])
-    out[i[:, None] > i[None, :]] = np.nan
-    return out
-
-
-def _gain_colors():
-    # 0 through the shared maximum uses viridis on both panels.
-    # Below 0, panel 1 leaves that scale and fades to red.
-    viridis = plt.get_cmap("viridis")(np.linspace(0, 1, 256))
-    red = np.array([0.65, 0.05, 0.08, 1.0])
-    negative = np.linspace(red, viridis[0], 256)
-    cmap = ListedColormap(np.vstack([negative, viridis]))
-    cmap.set_bad("white")
-    return cmap
-
-
-def _pos_colors():
-    cmap = plt.get_cmap("viridis").copy()
-    cmap.set_bad("white")
-    return cmap
-
-
-def _lam_colors():
-    cmap = plt.get_cmap("plasma").copy()
-    cmap.set_bad("white")
-    return cmap
-
-
-def _fmt(v, percent):
-    text = f"{v:.2f}"
-    return text + "%" if percent else text
-
-
-def _bar_pos(v, lo, hi, signed):
-    if not signed:
-        return (v - lo) / (hi - lo) if hi > lo else 0.5
-    if v >= 0:
-        return 0.5 + 0.5 * v / hi
-    return 0.5 * (v - lo) / (0.0 - lo)
-
-
-def _ticks(lo, hi, signed):
-    span = hi - lo
-    if span <= 0:
-        return np.array([lo])
-    raw = np.array([0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 25, 50, 100], dtype=float)
-    step = raw[min(np.searchsorted(raw, span / 4), len(raw) - 1)]
-    start, stop = np.ceil(lo / step) * step, np.floor(hi / step) * step
-    interior = list(np.arange(start, stop + step * 0.5, step)) if stop >= start - 1e-12 else []
-    if signed and lo < 0 < hi:
-        interior.append(0.0)
-    chosen = [lo, hi]
-    for t in interior:
-        if all(abs(_bar_pos(t, lo, hi, signed) - _bar_pos(k, lo, hi, signed)) > 0.08 for k in chosen):
-            chosen.append(float(t))
-    return np.array(sorted(chosen))
-
-
-def _heat(ax, thetas, z, cmap, norm=None, vmin=None, vmax=None, zero=False):
-    step = float(np.diff(thetas).mean()) if len(thetas) > 1 else 1.0
-    extent = [thetas[0] - step / 2, thetas[-1] + step / 2, thetas[0] - step / 2, thetas[-1] + step / 2]
-    im = ax.imshow(
-        z, origin="lower", extent=extent, cmap=cmap, norm=norm, vmin=vmin, vmax=vmax,
-        aspect="equal", interpolation="nearest",
-    )
-    if zero:
-        ax.contour(thetas, thetas, np.ma.masked_invalid(z), levels=[0], colors="k", linewidths=0.6)
-    ax.set_xlabel(r"$\theta_1$")
-    ax.set_ylabel(r"$\theta_2$")
+def heat(ax, thetas, z, cmap, norm):
+    step = float(np.diff(thetas).mean())
+    lo, hi = thetas[0] - step / 2, thetas[-1] + step / 2
+    im = ax.imshow(z, origin="lower", extent=[lo, hi, lo, hi], cmap=cmap, norm=norm,
+                   interpolation="nearest")
+    ax.set(xlabel=f"ranking 1 accuracy {theta('1')}", ylabel=f"ranking 2 accuracy {theta('2')}")
+    ax.grid(False)
     return im
 
 
-def _three(summary, eq, best, lam, name, percent=False):
-    thetas, eq = _square(summary, eq)
-    _, best = _square(summary, best)
-    _, lam = _square(summary, lam)
-    eq, best, lam = _theta1_better(eq), _theta1_better(best), _theta1_better(lam)
-    top = float(max(np.nanmax(eq), np.nanmax(best)))
-    lo_eq = float(np.nanmin(eq))
-    fig, axes = plt.subplots(1, 3, figsize=(12.4, 4.0), layout="constrained")
-    panels = [
-        (axes[0], eq, _gain_colors(), TwoSlopeNorm(vmin=lo_eq, vcenter=0.0, vmax=top), None, None, True,
-         r"$\lambda = 0.5$", lo_eq, top, True),
-        (axes[1], best, _pos_colors(), None, 0.0, top, False,
-         r"best $\lambda$", 0.0, top, False),
-        (axes[2], lam, _lam_colors(), None, float(np.nanmin(lam)), float(np.nanmax(lam)), False,
-         r"$\lambda^*$", float(np.nanmin(lam)), float(np.nanmax(lam)), False),
-    ]
-    for ax, z, cmap, norm, vmin, vmax, zero, title, lo, hi, signed in panels:
-        im = _heat(ax, thetas, z, cmap, norm=norm, vmin=vmin, vmax=vmax, zero=zero)
-        ticks = _ticks(lo, hi, signed)
-        bar = fig.colorbar(im, ax=ax, fraction=0.046, ticks=ticks)
-        as_percent = percent and ax is not axes[2]
-        bar.ax.set_yticklabels([_fmt(t, as_percent) for t in ticks])
-        ax.set_title(title)
-    save(fig, EXP, name)
+def colorbar(fig, im, axes, label, fmt, **kw):
+    cb = fig.colorbar(im, ax=axes, location="bottom", fraction=0.06, aspect=30, **kw)
+    cb.set_label(label)
+    cb.formatter = plt.FuncFormatter(fmt)
+    cb.update_ticks()
 
 
 def main():
-    summary = load(EXP, "summary.csv")
-    _three(summary, "delta_eq", "delta_best", "lam_best", "improvement.png")
-    summary = summary.copy()
-    summary["rel_eq"] *= 100
-    summary["rel_best"] *= 100
-    _three(summary, "rel_eq", "rel_best", "lam_best", "improvement_relative.png", percent=True)
+    s = load(EXP, "summary.csv")
+    thetas, eq = lower_triangle(s, "rel_eq")
+    _, best = lower_triangle(s, "rel_best")
+    _, lam = lower_triangle(s, "lam_best")
+    eq, best = 100 * eq, 100 * best
+    # One symmetric scale for (a) and (b), centered at 0: green helps, magenta hurts. Losses
+    # beyond the largest gain (only equal weight with very unequal accuracies) saturate.
+    top = float(np.nanmax([eq, best]))
+    norm = plt.Normalize(-top, top)
+    pct = lambda v, _: "0" if abs(v) < 1e-9 else f"{v:+.0f}%".replace("-", "−")
+
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(7.2, 3.4), layout="constrained")
+    im = heat(a, thetas, eq, DIVERGING, norm)
+    a.contour(thetas, thetas, np.ma.masked_invalid(eq), levels=[0], colors="k", linewidths=0.7)
+    a.set_title(r"(a) Equal weight, $\lambda = 0.5$", loc="left")
+    heat(b, thetas, best, DIVERGING, norm)
+    b.set_title(r"(b) At the best $\lambda$", loc="left")
+    colorbar(fig, im, [a, b], "inversions removed vs. the more accurate ranking", pct,
+             extend="min" if np.nanmin(eq) < -top else "neither")
+    im = heat(c, thetas, lam, SEQUENTIAL, plt.Normalize(np.nanmin(lam), 1.0))
+    c.set_title(r"(c) The best $\lambda$", loc="left")
+    colorbar(fig, im, c, r"weight on ranking 1", lambda v, _: f"{v:.2f}")
+    r = s.iloc[0]
+    fig.suptitle(f"Blending two independent Mallows rankings {setting(n=r.n)}")
+    save(fig, EXP, "blend")
 
 
 if __name__ == "__main__":
