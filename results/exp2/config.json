@@ -1,6 +1,6 @@
 {
-  "n": 50,
   "hire_fraction": 0.2,
+  "fixed_n": null,
   "ms": [
     1,
     2,
@@ -20,10 +20,10 @@
   "no_ties": false,
   "trials": 5000,
   "seed": 0,
-  "workers": 14,
+  "workers": 12,
   "chunks_per_worker": 3,
   "cache_mb": 64,
-  "out": "exp2_exact_fixed_fraction",
+  "out": "exp2",
   "quick": false,
-  "timestamp": "2026-11-24 11:22:32"
+  "timestamp": "2026-11-24 14:57:41"
 }

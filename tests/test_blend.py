@@ -4,7 +4,7 @@ from experiments.exp4 import blend_taus, reference_tau
 from monoculture.mallows import kendall_tau_distance, sample_mallows
 
 
-def test_endpoints_recover_each_ranking():
+def test_endpoints_reproduce_each_ranking():
     rng = np.random.default_rng(0)
     n, trials = 6, 30
     pos_a = sample_mallows(1.0, rng.random((trials, n)))

@@ -129,7 +129,7 @@ def fig_main(results, d, cfg):
 
     # (a) recall achieved with the noisy firm present, relative to all firms following
     # the public ranking (equal lambda = 1). Harm alone can't show this: lambda = 1
-    # has zero harm because nobody uses a private ranking, yet recovers less.
+    # has zero harm because nobody uses a private ranking, yet has lower recall.
     base = d[d.key == "1"].set_index("m").recall_with_p
     d = d.assign(rec_vs_public=d.recall_with_p - d.m.map(base))
     # Equal lambda = 0 is left out of this panel only: at -24 to -10 pp it would squash the rest.
@@ -140,7 +140,7 @@ def fig_main(results, d, cfg):
     r.set_ylim(vals.min() - 0.008, vals.max() + 0.012)
     worst = d[d.key == "0"].rec_vs_public
     r.set_ylabel("recall vs. all-public (pp)")
-    r.set_title("(a) Recovery with the noisy firm", loc="left")
+    r.set_title("(a) Recall with the noisy firm", loc="left")
 
     # (b) recall lost because firm 0 is noisy, per scheme.
     scheme_lines(a, d, "harm_recall", keys)
