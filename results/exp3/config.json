@@ -25,10 +25,10 @@
   "max_rounds": 10,
   "trials": 5000,
   "seed": 0,
-  "workers": 3,
+  "workers": 12,
   "chunks_per_worker": 4,
-  "out": "exp3_exact",
-  "fresh": false,
+  "out": "exp3",
+  "fresh": true,
   "quick": false,
-  "timestamp": "2026-11-23 18:00:34"
+  "timestamp": "2026-11-24 15:42:57"
 }
