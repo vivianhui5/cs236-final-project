@@ -77,9 +77,10 @@ def setting(**kw):
 
 SEQUENTIAL = plt.get_cmap("viridis").copy()  # levels: W, recall, Kendall tau
 SEQUENTIAL.set_bad("white")
-# Differences, centered at 0. Brown for losses, gray for gains: no series color, so markers stand out.
+# Differences, centered at 0: magenta for losses, green for gains (colorblind-safe PiYG). Neither
+# end is a series color, so the blue and orange markers stand out.
 DIVERGING = LinearSegmentedColormap.from_list(
-    "diverging", ["#8c510a", "#d8b47a", "#f7f7f7", "#b4b4b4", "#3d3d3d"])
+    "diverging", ["#8e0152", "#de77ae", "#f7f7f7", "#7fbc41", "#276419"])
 DIVERGING.set_bad("white")
 
 

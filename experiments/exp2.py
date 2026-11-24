@@ -111,6 +111,18 @@ def _work(task):
     return means, b, float(diff.std(ddof=1) / np.sqrt(len(diff)))
 
 
+def is_exact_nash(p):
+    # The best response is the shared lambda itself, or no better than it up to rounding.
+    # "Stay" (from the sweep) and "deviate to the same lambda" (from the best response) are
+    # averaged in different orders, so their difference is ~1e-17, not exactly 0.
+    return p["br_lam"] == p["lam"] or p["deviation_gain"] <= 1e-12
+
+
+def is_eps_nash(p):
+    # No deviation gains more than one standard error of that gain.
+    return is_exact_nash(p) or p["deviation_gain"] <= p["deviation_gain_se"]
+
+
 def atomic_pickle(obj, path):
     tmp = path.with_suffix(".tmp")
     with open(tmp, "wb") as f:
@@ -164,11 +176,7 @@ def run_config(pool, args, key, part, n_chunks, log):
             atomic_pickle(probes, probe_file)
         return probes[lam]
 
-    def exact(p):
-        return p["deviation_gain"] <= 0
-
-    def eps(p):  # no deviation gains more than one SE of that gain
-        return p["deviation_gain"] <= p["deviation_gain_se"]
+    exact, eps = is_exact_nash, is_eps_nash
 
     i_opt = int(s.W.idxmax())
     p_opt = probe(i_opt, "lam_opt")
@@ -189,12 +197,14 @@ def run_config(pool, args, key, part, n_chunks, log):
                 nash_i, kind = mid, "exact"
                 break
             lo, hi = (mid, hi) if p["br_lam"] > p["lam"] else (lo, mid)
-    if nash_i is None:
-        # No exact symmetric Nash: fall back to the highest-welfare epsilon-Nash among the probes.
-        index = {float(a): i for i, a in enumerate(acts)}
-        cand = [index[lam] for lam, p in probes.items() if eps(p)]
+    # Report the highest-welfare symmetric Nash among the probes (several neighbors can be Nash),
+    # exact if any probe is exact, else epsilon.
+    index = {float(a): i for i, a in enumerate(acts)}
+    for test, name in ((exact, "exact"), (eps, "epsilon")):
+        cand = [index[lam] for lam, p in probes.items() if test(p)]
         if cand:
-            nash_i, kind = max(cand, key=lambda i: s.W.iloc[i]), "epsilon"
+            nash_i, kind = max(cand, key=lambda i: s.W.iloc[i]), name
+            break
 
     pr = pd.DataFrame(list(probes.values()))
     pr["is_exact_nash"] = [exact(p) for p in probes.values()]
