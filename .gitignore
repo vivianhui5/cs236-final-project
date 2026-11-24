@@ -9,3 +9,5 @@ results/exp1_exact/grid.csv
 results/exp1_exact/parts/
 # Throwaway --quick test runs.
 results/*_quick/
+
+docs/

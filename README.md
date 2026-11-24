@@ -36,7 +36,6 @@ src/monoculture/     Mallows sampler, values, hiring, exact lambda actions
 experiments/         one script per experiment; writes results/<name>/*.csv
 plotting/            reads those CSVs; writes results/<name>/figures/
 tests/
-docs/                proposal, Kleinberg and Raghavan, methodology notes
 ```
 
 ## Run
