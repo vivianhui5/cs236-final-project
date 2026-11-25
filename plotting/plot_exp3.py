@@ -1,10 +1,10 @@
-"""Figure for experiments/exp3.py: what one noisy firm costs, by weighting scheme.
+"""Figure for experiments/exp3.py: what one noisy decision maker costs, by weighting scheme.
 
 Usage: python plotting/plot_exp3.py [results_name], default exp3.
-(a) Recall with the noisy firm present, relative to all-public (equal lambda = 1).
-(b) Recall lost to the noisy firm: recall with firm 0's ranking redrawn at normal accuracy
-    minus recall with it. Zero for all-public, where no firm uses its private ranking.
-The weights firms choose under best response are in deltas.csv (lam_p_*, lam_others_*).
+(a) Recall with the noisy decision maker present, relative to all-public (equal lambda = 1).
+(b) Recall lost to the noisy decision maker: recall with decision maker 0's ranking redrawn at normal accuracy
+    minus recall with it. Zero for all-public, where no decision maker uses its private ranking.
+The weights decision makers choose under best response are in deltas.csv (lam_p_*, lam_others_*).
 """
 
 import json
@@ -70,19 +70,19 @@ def main():
     colors = equal_lam_colors(equal)
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.2), layout="constrained")
 
-    # (a) Does a scheme beat all-public with the noisy firm present? Equal lambda = 0 is far
+    # (a) Does a scheme beat all-public with the noisy decision maker present? Equal lambda = 0 is far
     # below the rest, so it is left out of this panel.
     shown = [k for k in equal if k != "0"] + ["BR"]
     scheme_lines(a, d, "vs_public", shown, colors)
     a.axhline(0, **line_kw("public", lw=1.0))
-    a.set(ylabel="recall vs. all-public (pp)", title="(a) Recall with the noisy firm")
+    a.set(ylabel="recall vs. all-public (pp)", title="(a) Recall with the noisy decision maker")
     mark_unsettled(a, d, "vs_public", br, ["with_p"], above=True)
     lo, hi = a.get_ylim()
     a.set_ylim(lo, hi + 0.08 * (hi - lo))  # room for the ε above the top line
-    # (b) How much the noisy firm costs.
+    # (b) How much the noisy decision maker costs.
     scheme_lines(b, d, "harm", equal + ["BR"], colors)
     b.axhline(0, **line_kw("public", lw=1.0))
-    b.set(ylabel="recall lost (pp)", title="(b) Recall lost to the noisy firm")
+    b.set(ylabel="recall lost (pp)", title="(b) Recall lost to the noisy decision maker")
     mark_unsettled(b, d, "harm", br, ["with_p", "replaced"], above=False)
     for ax in (a, b):
         percent_points(ax)
@@ -105,9 +105,9 @@ def main():
                               label="best response did not settle"))
     fig.legend(handles=handles, loc="outside lower center", ncol=4)
     text = setting(n=cfg["n"], k=cfg["k"], theta_pub=cfg["theta_public"])
-    priv = (f"noisy firm {theta('priv', cfg['theta_noisy'][0])}, "
+    priv = (f"noisy decision maker {theta('priv', cfg['theta_noisy'][0])}, "
             f"others {theta('priv', cfg['theta_base'])}")
-    fig.suptitle(f"One noisy firm {text[:-1]}; {priv})")
+    fig.suptitle(f"One noisy decision maker {text[:-1]}; {priv})")
     save(fig, EXP, "harm")
 
 
