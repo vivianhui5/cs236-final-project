@@ -2,8 +2,7 @@
 
 Usage: python plotting/plot_exp2.py [results_name], default exp2.
 Each column is one m. Its cells are the intervals between that pool's tie points, drawn at
-their true lambda widths. (a) is the share of the welfare gap between all-public and the true
-top m*k that is closed. (b) is recall minus the all-public recall (the public top m*k). Each
+their true lambda widths. (a) is the welfare gain over all-public, W(lam) / W(1) - 1. (b) is recall minus the all-public recall (the public top m*k). Each
 panel marks the shared lambda that is best for its own measure.
 """
 
@@ -14,7 +13,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 from monoculture import lam_breakpoints
-from style import DIVERGING, LAM_LABEL, SERIES, load, save, setting
+from style import DIVERGING, SERIES, load, save, setting
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp2"
 
@@ -23,7 +22,7 @@ def with_gains(sweep):
     w = sweep.copy()
     pub = w[np.isclose(w.lam, 1)].set_index("m")
     w["recall_gain"] = w.recall - w.m.map(pub.recall)
-    w["gap_closed"] = (w.W - w.m.map(pub.W)) / (w.W / w.efficiency - w.m.map(pub.W))
+    w["welfare_gain"] = w.W / w.m.map(pub.W) - 1
     return w
 
 
@@ -65,12 +64,12 @@ def panel(fig, ax, w, summary, col, best_col, measure, cb_label, title):
             mew=0.6, lw=1.0, zorder=6, label=f"optimal for {measure}")
     ax.legend(loc="upper right", handlelength=1.6, borderaxespad=0.3)
     ax.set(xticks=xs, xticklabels=[str(m) for m in ms], xlim=(-0.5, len(ms) - 0.5), ylim=(0, 1),
-           xlabel=r"number of firms $m$")
+           xlabel=r"number of decision makers $m$")
     ax.grid(False)
     cb = fig.colorbar(im, ax=ax, location="bottom", fraction=0.06, aspect=30,
                       extend="min" if vmin < -lim else "neither")
     cb.set_label(cb_label)
-    cb.formatter = plt.FuncFormatter(lambda v, _: "0" if abs(v) < 1e-9 else f"{100 * v:+.0f}".replace("-", "−"))
+    cb.formatter = plt.FuncFormatter(lambda v, _: "0" if abs(v) < 1e-9 else f"{round(100 * v, 2):+g}".replace("-", "−"))
     cb.update_ticks()
     ax.set_title(title, loc="left")
 
@@ -80,14 +79,14 @@ def main():
     w = with_gains(sweep)
     r = summary.iloc[0]
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.8), layout="constrained")
-    panel(fig, a, w, summary, "gap_closed", "lam_opt", "welfare",
-          "welfare gap closed vs. all-public (%)", "(a) Welfare")
+    panel(fig, a, w, summary, "welfare_gain", "lam_opt", "welfare",
+          "welfare gain over all-public (pp)", "(a) Welfare")
     panel(fig, b, w, summary, "recall_gain", "lam_recall_max", "recall",
           "recall gain over all-public (pp)", "(b) Recall")
-    a.set_ylabel("shared " + LAM_LABEL)
+    a.set_ylabel(r"$\lambda$")
     text = setting(k=r.k, theta_pub=r.theta_public, theta_priv=r.theta_private)
-    pool = rf", $n = mk/{r.hire_fraction:g}$)" if "hire_fraction" in summary else rf", $n = {r.n}$)"
-    fig.suptitle(f"Every firm uses the same weight {text[:-1]}{pool}")
+    pool = rf"$n = mk/{r.hire_fraction:g}$" if "hire_fraction" in summary else rf"$n = {r.n}$"
+    fig.suptitle(f"Larger markets ({pool}, {text[1:]}")
     nash = SERIES["nash"]
     handles = [Line2D([0], [0], color=nash["color"], ls=nash["ls"], marker="D", ms=5, mfc="white",
                       label="symmetric Nash")]

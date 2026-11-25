@@ -44,7 +44,7 @@ SERIES = {
     "optimal": dict(label="optimal", color=BLUE, ls="-", marker="o", heat_marker="*"),
     "nash": dict(label="symmetric Nash", color=ORANGE, ls="--", marker="D", heat_marker="o"),
     # Shown only where no exact Nash exists: no deviation gains more than one SE of that gain.
-    "nash_eps": dict(label=r"$\varepsilon$-Nash (no exact Nash)", color=ORANGE, ls="none",
+    "nash_eps": dict(label=r"$\varepsilon$-Nash", color=ORANGE, ls="none",
                      marker="D"),
     "public": dict(label=r"all-public ($\lambda = 1$)", color=DARK, ls="-", marker=None),
     "private": dict(label=r"all-private ($\lambda = 0$)", color=GREEN, ls="-.", marker=None),
@@ -62,11 +62,7 @@ def theta(name, value=None):
     return f"${sym}$" if value is None else f"${sym} = {float(value):g}$"
 
 
-LAM_LABEL = r"weight on public ranking, $\lambda$"
-
-
-def acc_label(theta_pub):
-    return f"private accuracy {theta('priv')}  ({theta('pub', theta_pub)})"
+LAM_LABEL = r"$\lambda$"  # the weight on the public ranking
 
 
 def setting(**kw):

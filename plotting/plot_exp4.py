@@ -5,6 +5,9 @@ Ranking 1 is drawn as the public ranking (x, theta_pub) and ranking 2 as the pri
 (y, theta_priv). Only theta_pub >= theta_priv is drawn; the other half mirrors it.
 (a) and (b): Kendall-tau inversions removed relative to the more accurate ranking, in percent,
 at equal weight (lambda = 0.5) and at the best lambda. (c): the best lambda, the weight on public.
+On the drawn half the public ranking is the more accurate one, so the figures call it that.
+blend.png has all three panels. blend_best.png and blend_best_vertical.png have (b) and (c)
+only, side by side and stacked.
 """
 
 import sys
@@ -12,7 +15,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 
-from style import DIVERGING, SEQUENTIAL, load, save, setting, theta
+from style import DIVERGING, LAM_LABEL, SEQUENTIAL, load, save, setting, theta
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp4"
 
@@ -45,17 +48,33 @@ def colorbar(fig, im, axes, label, fmt, **kw):
     cb.update_ticks()
 
 
+PCT = lambda v, _: "0" if abs(v) < 1e-9 else f"{v:+.0f}%".replace("-", "−")
+GAIN_LABEL = "inversions removed vs. the public ranking"
+
+
+def best_panels(fig, b, c, thetas, best, lam, titles):
+    # The blend at the best lambda and the best lambda itself.
+    top = float(np.nanmax(best))
+    im = heat(b, thetas, best, DIVERGING, plt.Normalize(-top, top))
+    b.set_title(titles[0], loc="left")
+    colorbar(fig, im, b, GAIN_LABEL, PCT)
+    im = heat(c, thetas, lam, SEQUENTIAL, plt.Normalize(np.nanmin(lam), 1.0))
+    c.set_title(titles[1], loc="left")
+    colorbar(fig, im, c, LAM_LABEL, lambda v, _: f"{v:.2f}")
+
+
 def main():
     s = load(EXP, "summary.csv")
     thetas, eq = lower_triangle(s, "rel_eq")
     _, best = lower_triangle(s, "rel_best")
     _, lam = lower_triangle(s, "lam_best")
     eq, best = 100 * eq, 100 * best
+    r = s.iloc[0]
+    title = f"Blending two independent Mallows rankings {setting(n=r.n)}"
     # One symmetric scale for (a) and (b), centered at 0: green helps, magenta hurts. Losses
     # beyond the largest gain (only equal weight with very unequal accuracies) saturate.
     top = float(np.nanmax([eq, best]))
     norm = plt.Normalize(-top, top)
-    pct = lambda v, _: "0" if abs(v) < 1e-9 else f"{v:+.0f}%".replace("-", "−")
 
     fig, (a, b, c) = plt.subplots(1, 3, figsize=(7.2, 3.4), layout="constrained")
     im = heat(a, thetas, eq, DIVERGING, norm)
@@ -63,14 +82,21 @@ def main():
     a.set_title(r"(a) Equal weight, $\lambda = 0.5$", loc="left")
     heat(b, thetas, best, DIVERGING, norm)
     b.set_title(r"(b) At the best $\lambda$", loc="left")
-    colorbar(fig, im, [a, b], "inversions removed vs. the more accurate ranking", pct,
+    colorbar(fig, im, [a, b], GAIN_LABEL, PCT,
              extend="min" if np.nanmin(eq) < -top else "neither")
     im = heat(c, thetas, lam, SEQUENTIAL, plt.Normalize(np.nanmin(lam), 1.0))
     c.set_title(r"(c) The best $\lambda$", loc="left")
-    colorbar(fig, im, c, r"$\lambda_{\mathrm{pub}}$", lambda v, _: f"{v:.2f}")
-    r = s.iloc[0]
-    fig.suptitle(f"Blending two independent Mallows rankings {setting(n=r.n)}")
+    colorbar(fig, im, c, LAM_LABEL, lambda v, _: f"{v:.2f}")
+    fig.suptitle(title)
     save(fig, EXP, "blend")
+
+    titles = (r"(a) At the best $\lambda$", r"(b) The best $\lambda$")
+    for name, shape, size in (("blend_best", (1, 2), (5.2, 3.4)),
+                              ("blend_best_vertical", (2, 1), (3.0, 6.4))):
+        fig, (b, c) = plt.subplots(*shape, figsize=size, layout="constrained")
+        best_panels(fig, b, c, thetas, best, lam, titles)
+        fig.suptitle(title.replace(" independent", "\nindependent") if shape == (2, 1) else title)
+        save(fig, EXP, name)
 
 
 if __name__ == "__main__":

@@ -87,7 +87,7 @@ def main():
     for ax in (a, b):
         percent_points(ax)
         ax.set_xticks(ms)
-        ax.set_xlabel(r"number of firms $m$")
+        ax.set_xlabel(r"number of decision makers $m$")
         ax.title.set_ha("left")
         ax.title.set_x(0)
 

@@ -13,7 +13,7 @@ from matplotlib.lines import Line2D
 
 from monoculture import lam_breakpoints
 from monoculture.analysis import best_response_curves
-from style import (INK, LAM_LABEL, MUTED, SEQUENTIAL, SERIES, acc_label, broken_scale, handle,
+from style import (INK, MUTED, SEQUENTIAL, SERIES, broken_scale, handle,
                    heat_point, line_kw, load, results_path, save, setting, theta)
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1"
@@ -95,7 +95,7 @@ def summary_figure(s, n, k):
     eps = (s.sym_nash_kind == "epsilon").to_numpy()
     if eps.any():
         ax.plot(x[eps], s.lam_sym_nash[eps], **line_kw("nash_eps"), label=SERIES["nash_eps"]["label"])
-    ax.set_ylabel(LAM_LABEL)
+    ax.set_ylabel(r"$\lambda$")
     ax.legend(ncol=2)
 
     ax = axes[2]
@@ -105,12 +105,12 @@ def summary_figure(s, n, k):
     ax.plot(x, s.recall_public_topk, **line_kw("public", lw=1.2), label=SERIES["public"]["label"])
     ax.set_ylabel(f"recall of true top {2 * k}")
     ax.legend()
-    ax.set_xlabel(acc_label(s.theta_public.iloc[0]))
-    fig.suptitle(f"Two firms {setting(n=n, k=k, theta_pub=s.theta_public.iloc[0])}")
+    ax.set_xlabel(theta("priv"))
+    fig.suptitle(f"Two decision makers {setting(n=n, k=k, theta_pub=s.theta_public.iloc[0])}")
     save(fig, EXP, "summary")
 
 
-def welfare_figure(s):
+def welfare_figure(s, n, k):
     s = s.sort_values("theta_private")
     x = s.theta_private.to_numpy()
     pct = lambda w: 100 * (np.asarray(w) / s.W_public.to_numpy() - 1)
@@ -163,7 +163,7 @@ def welfare_figure(s):
     axB.plot(x[eps], s.lam_sym_nash.to_numpy()[eps], **line_kw("nash_eps"), zorder=5)
     axB.plot(x, s.lam_sym_opt, **line_kw("optimal"), zorder=4, markevery=every)
     axB.set_ylim(-0.06, 1.06)
-    axB.set_ylabel(LAM_LABEL)
+    axB.set_ylabel(r"$\lambda$")
     axB.set_title("(b) Symmetric blending weight", loc="left")
     axB.tick_params(labelbottom=False)
 
@@ -188,20 +188,21 @@ def welfare_figure(s):
     axD.set_ylim(-span, span)
     axD.set_ylabel(r"$\lambda^{\mathrm{NE}} - \lambda^{\mathrm{opt}}$")
 
-    xlabel = acc_label(s.theta_public.iloc[0])
+    xlabel = theta("priv")
     for ax in (axG, axD):
         ax.set_xlim(x[0], x[-1])
         ax.set_xlabel(xlabel)
     keys = ["optimal", "nash", "public", "private"] + (["nash_eps"] if eps.any() else [])
-    fig.legend(handles=[handle(k) for k in keys], loc="outside upper center", ncol=len(keys),
+    fig.legend(handles=[handle(key) for key in keys], loc="outside lower center", ncol=len(keys),
                handlelength=2.4, columnspacing=1.2)
+    fig.suptitle(f"Two decision makers {setting(n=n, k=k, theta_pub=s.theta_public.iloc[0])}")
     save(fig, EXP, "welfare")
 
 
 def main():
     cfg = json.loads(results_path(EXP, "config.json").read_text())
     summary = load(EXP, "summary.csv")
-    welfare_figure(summary)
+    welfare_figure(summary, cfg["n"], cfg["k"])
     summary_figure(summary.sort_values("theta_private"), cfg["n"], cfg["k"])
     if results_path(EXP, "grid.csv").exists():
         grid = load(EXP, "grid.csv")
