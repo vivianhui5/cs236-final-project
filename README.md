@@ -19,11 +19,11 @@ This extends Kleinberg and Raghavan, *Algorithmic Monoculture and Social Welfare
 
 ## Experiments
 
-exp0 replicates Kleinberg and Raghavan's binary game. exp1 to exp4 use Mallows rankings and the exact lambda actions. Each run writes `results/<name>/config.json` next to its CSVs. Plot scripts only read those CSVs.
+exp0 replicates Kleinberg and Raghavan's binary game and adds blending to it. exp1 to exp4 use Mallows rankings and the exact lambda actions. Each run writes `results/<name>/config.json` next to its CSVs. Plot scripts only read those CSVs.
 
 | | Question | Default run | Outputs |
 |---|---|---|---|
-| exp0 | Replicate K&R Figure 3: two firms each play all-public or all-private. Where is all-public an equilibrium with lower welfare than all-private? | `n=3`, uniform values, `theta` from 0 to 4; exact (enumerate all `n!` rankings, 100 steps) or `--method mc` (40 steps, 100k trials) | `results/exp0/equilibria.csv` (exact), `equilibria_mc.csv`; figures `equilibrium_regions.png`, `equilibrium_regions_mc.png` |
+| exp0 | K&R Figure 3, then the same game with blending. Where is all-public an equilibrium with lower welfare than an alternative, and does blending remove that? | `n=3`, uniform values, `theta` 0 to 4; `--game binary` (A or H) or `blend` (7 exact actions); exact (101x101) or `--method mc` (41x41, 20k trials) | `results/exp0/equilibria{_blend}{_mc}.csv`; figures `equilibrium_regions{_mc}.png`, `comparison{_mc}.png` |
 | exp1 | Two firms. Does a blend beat both corners, and is the welfare-best blend a Nash equilibrium? | `n=10`, `k=1`, `theta_public=1`, `theta_private` from 0.5 to 1.0 by 0.01, 10k trials | `results/exp1/summary.csv`; figures `welfare.png`, `summary.png`, `heatmaps.png`. `grid.csv` is not in git (about 200 MB) and only the heatmaps need it. |
 | exp2 | Many firms, one shared weight, hired fraction fixed at 20%. Is the welfare-best shared weight a symmetric Nash? | `m` in {1, 2, 3, 4, 6, 8}, `k=1`, `theta_public=1`, `theta_private=0.5`, 5k trials | `results/exp2/{sweep,probes,summary}.csv`; figure `heatmaps.png` |
 | exp3 | One firm has a much noisier private ranking. How much recall does it cost, with equal weights vs best responses? | `n=50`, `k=1`, `m` in {2, 3, 4, 6, 8}, `theta_public=1`, `theta_base=0.5`, `theta_noisy=0.05`, 5k trials | `results/exp3/{results,deltas,trace}.csv`; figure `harm.png` |

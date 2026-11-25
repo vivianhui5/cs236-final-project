@@ -1,0 +1,12 @@
+{
+  "game": "blend",
+  "method": "mc",
+  "n": 3,
+  "values": "uniform",
+  "theta_max": 4.0,
+  "grid": 40,
+  "trials": 20000,
+  "seed": 0,
+  "quick": false,
+  "timestamp": "2026-11-25 09:55:27"
+}

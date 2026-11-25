@@ -19,6 +19,8 @@ test:
 exp0:
 	$(PY) experiments/exp0.py
 	$(PY) experiments/exp0.py --method mc
+	$(PY) experiments/exp0.py --game blend
+	$(PY) experiments/exp0.py --game blend --method mc
 	$(PY) plotting/plot_exp0.py
 
 exp1:
