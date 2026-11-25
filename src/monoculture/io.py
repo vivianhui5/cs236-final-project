@@ -12,10 +12,10 @@ def results_dir(name):
     return path
 
 
-def save_config(out, args):
+def save_config(out, args, name="config.json"):
     config = dict(vars(args))
     config["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    (out / "config.json").write_text(json.dumps(config, indent=2, default=str))
+    (out / name).write_text(json.dumps(config, indent=2, default=str))
 
 
 def save_csv(df, path):
