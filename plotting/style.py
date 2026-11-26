@@ -49,8 +49,6 @@ SERIES = {
     "public": dict(label=r"all-public ($\lambda = 1$)", color=DARK, ls="-", marker=None),
     "private": dict(label=r"all-private ($\lambda = 0$)", color=GREEN, ls="-.", marker=None),
     "best_response": dict(label="best response", color=PURPLE, ls="-", marker="^"),
-    "noisy": dict(label="noisy firm", color=RED, ls="-", marker="D"),
-    "others": dict(label="other firms", color=LIGHT, ls="-", marker="o"),
 }
 
 SERIES["recall_best"] = dict(label="best for recall", color=INK, ls=":", marker="o")
