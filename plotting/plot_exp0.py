@@ -1,19 +1,6 @@
-"""Figures for experiments/exp0.py: K&R Figure 3, and the same game with blending.
+"""Figures for exp0: K&R Figure 3 (binary game) and the blended game beside it.
 
-Usage: python plotting/plot_exp0.py [results_name], default exp0. Draws whatever CSVs exist:
-  equilibrium_regions.png / _mc.png   binary game (equilibria.csv / equilibria_mc.csv)
-  comparison.png / _mc.png            binary game next to the blended game (equilibria_blend*.csv)
-  comparison_vertical.png / _mc.png   the same, binary game above the blended game
-x is the private accuracy theta_priv (K&R's theta_H), y the public accuracy theta_pub (theta_A).
-
-Binary panel: AA (both public is an equilibrium), HH (both private), AH (one of each), AA+HH
-(both). Hatched: AA is an equilibrium but HH has higher welfare, K&R's monoculture harm. Exact
-data is drawn as smooth regions; Monte Carlo one block per grid cell, so its sampling stays
-visible, with the exact boundaries dashed on top when the exact CSV exists.
-
-Blended panel: color is the highest-welfare symmetric Nash lambda (gray: none). Red: all-public
-is Nash but some profile has higher welfare. In the comparison figures K&R's harm band is
-outlined in white-and-black dashes on both panels, so its position in the blended game is visible.
+Usage: python plotting/plot_exp0.py [results_name]. Draws whichever equilibria*.csv exist.
 """
 
 import json
@@ -135,8 +122,7 @@ def draw_binary(ax, csv):
 
 
 def outline_band(ax, band):
-    # K&R's harm band. MC data is drawn as cells, so its outline follows cell edges: the cell mask
-    # is upsampled with nearest neighbors and contoured, which traces each cell's boundary.
+    # Outline K&R's harm band. For MC cells, upsample the mask so the contour follows cell edges.
     th_h, th_a, harm, cells = band
     kw = dict(levels=[0], colors="w", linestyles="--", linewidths=1.5, path_effects=BAND_EDGE)
     if not cells:
@@ -159,8 +145,6 @@ def draw_blend(fig, ax, csv):
     cmap.set_bad(NO_NASH)
     im = ax.pcolormesh(edges(th_h), edges(th_a), np.ma.masked_invalid(lam), cmap=cmap,
                        norm=BoundaryNorm(bounds, cmap.N))
-    # Solid fill: the band is a few cells wide. All-public is the Nash there, so this only covers
-    # cells that would otherwise show lambda = 1.
     if harm.any():
         ax.pcolormesh(edges(th_h), edges(th_a), np.ma.masked_where(~harm, np.ones(harm.shape)),
                       cmap=ListedColormap([RED]))

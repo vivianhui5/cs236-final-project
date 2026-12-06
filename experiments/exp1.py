@@ -5,7 +5,9 @@ Writes results/exp1/{grid,summary}.csv.
 
 import argparse
 import os
-import sys
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")  # one BLAS thread per worker process
+
 import time
 from multiprocessing import Pool
 
@@ -13,8 +15,9 @@ import numpy as np
 import pandas as pd
 
 from monoculture import Market, lam_actions, lam_breakpoints, lam_cell
-from monoculture.analysis import nash_set
-from monoculture.io import results_dir, save_config, save_csv
+from monoculture.analysis import mean_se, nash_set
+from monoculture.io import (checkpoint_dir, load_pickle, results_dir, save_config, save_csv,
+                            save_pickle)
 
 CONFIG_COLS = ["values", "k", "theta_public", "theta_private"]
 
@@ -33,6 +36,7 @@ def parse_args():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--out", default="exp1")
+    p.add_argument("--fresh", action="store_true", help="discard saved partial results")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -42,30 +46,24 @@ def theta_levels(lo, hi, step):
     return np.round(lo + step * np.arange(count + 1), 9)
 
 
-def _mean_se(x, axis=-1):
-    return x.mean(axis=axis), x.std(axis=axis, ddof=1) / np.sqrt(x.shape[axis])
-
-
 def symmetric_game(market, acts):
-    # The two firms are identical in expectation, so each profile is scored with both seat
-    # assignments: u[a, b] = (U1(a, b) + U2(b, a)) / 2 per trial, the utility of playing a
-    # against b. Then U1 = u[a, b] and U2 = u[b, a], and both firms' best responses mirror.
-    # Gains are the best deviation's edge over the current action, with the SE of that
-    # per-trial difference (same trials, so it is much smaller than U_se).
-    A, T, ell = len(acts), market.trials, market.ell
+    # The firms are identical in expectation, so each profile is scored with both seat
+    # assignments: u[a, b] = (U1(a, b) + U2(b, a)) / 2 per trial. gain_se is the SE of the
+    # per-trial gain from the best deviation.
+    A, ell = len(acts), market.ell
     U, U_se, W, W_se, R, R_se, gain, gain_se = (np.empty((A, A)) for _ in range(8))
     for jb, b in enumerate(acts):
         col = [market.trial_outcomes([a, b]) for a in acts]  # profiles (a, b)
         row = [market.trial_outcomes([b, a]) for a in acts]  # profiles (b, a)
-        u_ab = np.stack([(c[0][:, 0] + r[0][:, 1]) / 2 for c, r in zip(col, row)])  # (A, T)
-        u_ba = np.stack([(r[0][:, 0] + c[0][:, 1]) / 2 for c, r in zip(col, row)])
-        rec = np.stack([(c[1] + r[1]) / (2 * ell) for c, r in zip(col, row)])
-        U[:, jb], U_se[:, jb] = _mean_se(u_ab)
-        W[:, jb], W_se[:, jb] = _mean_se(u_ab + u_ba)
-        R[:, jb], R_se[:, jb] = _mean_se(rec)
+        u_ab = np.stack([(c[0][:, 0] + r[0][:, 1]) / 2 for c, r in zip(col, row, strict=True)])  # (actions, trials)
+        u_ba = np.stack([(r[0][:, 0] + c[0][:, 1]) / 2 for c, r in zip(col, row, strict=True)])
+        rec = np.stack([(c[1] + r[1]) / (2 * ell) for c, r in zip(col, row, strict=True)])
+        U[:, jb], U_se[:, jb] = mean_se(u_ab)
+        W[:, jb], W_se[:, jb] = mean_se(u_ab + u_ba)
+        R[:, jb], R_se[:, jb] = mean_se(rec)
         best = int(np.argmax(U[:, jb]))
         gain[:, jb] = U[best, jb] - U[:, jb]
-        gain_se[:, jb] = _mean_se(u_ab[best] - u_ab)[1]
+        gain_se[:, jb] = mean_se(u_ab[best] - u_ab)[1]
     return dict(U=U, U_se=U_se, W=W, W_se=W_se, R=R, R_se=R_se, gain=gain, gain_se=gain_se)
 
 
@@ -92,8 +90,7 @@ def build(args, theta_p):
 
 
 def run_config(job):
-    # The slow part: score every profile. The grid is saved in parts/ before any Nash labels,
-    # so changing how equilibria are reported only needs finish(), not a rerun.
+    # Score every profile and save the grid. Nash labels are added later in finish().
     args, theta_p, part = job
     if part.exists():
         return theta_p, 0.0, True
@@ -116,24 +113,18 @@ def run_config(job):
     g["lam1_tie"] = g.lam1.isin(ties)
     g["lam2_tie"] = g.lam2.isin(ties)
     g["recall_public_topk"] = market.public_baseline()["recall"]
-    for c, v in reversed(list(dict(values=args.values, k=args.k, theta_public=args.theta_public,
-                                   theta_private=theta_p).items())):
-        g.insert(0, c, v)
-    tmp = part.with_suffix(".tmp")
-    pd.to_pickle(g, tmp)
-    os.replace(tmp, part)
+    cfg = dict(values=args.values, k=args.k, theta_public=args.theta_public, theta_private=theta_p)
+    g = pd.concat([pd.DataFrame(cfg, index=g.index), g], axis=1)
+    save_pickle(g, part)
     return theta_p, time.time() - t0, False
 
 
 def finish(job):
-    # Nash labels and the summary for one theta_private, from its saved grid. Re-scores only
-    # the symmetric profiles, which the identical-outcome bands need per trial.
+    # Nash labels and the summary for one theta_private, from its saved grid.
     args, theta_p, part = job
-    g = pd.read_pickle(part)
+    g = load_pickle(part)
     g["is_exact_nash"] = (g.gain1 <= 0) & (g.gain2 <= 0)
-    # epsilon-Nash: no deviation gains more than one standard error of that gain.
     g["is_eps_nash"] = (g.gain1 <= g.gain1_se) & (g.gain2 <= g.gain2_se)
-    # Nash means exact Nash; epsilon-Nash only stands in when this config has no exact Nash.
     mask, kind = nash_set(g.is_exact_nash, g.is_eps_nash)
     g["is_nash"], g["nash_kind"] = mask, kind
     acts, market = build(args, theta_p)
@@ -195,8 +186,7 @@ def main():
     if args.quick:
         args.trials, args.theta_private_step, args.out = 1_000, 0.25, args.out + "_quick"
     out = results_dir(args.out)
-    parts = out / "parts"
-    parts.mkdir(exist_ok=True)
+    parts = checkpoint_dir(out, args)
     save_config(out, args)
     thetas = theta_levels(args.theta_private_min, args.theta_private_max, args.theta_private_step)
     n_act = len(lam_actions(args.n, ties=not args.no_ties))
@@ -212,12 +202,11 @@ def main():
                   f"elapsed {time.time() - start:.0f}s", flush=True)
 
         done = pool.map(finish, jobs)
-    grids, summaries = zip(*done)
+    grids, summaries = zip(*done, strict=True)
     save_csv(pd.concat(grids, ignore_index=True), out / "grid.csv")
     save_csv(pd.DataFrame(summaries), out / "summary.csv")
     print(f"done in {time.time() - start:.0f}s", flush=True)
 
 
 if __name__ == "__main__":
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
-    sys.exit(main())
+    main()

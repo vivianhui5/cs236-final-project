@@ -1,25 +1,15 @@
-"""exp2: m firms share one lambda. The pool grows with m so a fixed fraction is hired.
+"""exp2: m firms share one lambda, with a fixed fraction of the pool hired (n = m*k / f).
 
-For each config: W and recall at every shared lambda action, then a search for a symmetric
-Nash equilibrium by bisection on the sign of BR(lam) - lam. BR(lam) is the best action for
-one firm when the other m-1 firms play lam, with that firm's utility averaged over which
-seat deviates. A shared lambda is exact Nash when no deviation gains (beyond 1e-12 rounding).
-The bisection stops at the first exact Nash. If it ends without one, the highest-welfare
-epsilon-Nash among the probed weights is reported instead: the best deviation gains no more
-than one standard error of that gain. nash_kind says which. Deviations at lam_opt and lam = 1
-are always checked. Every sweep and best response is split into chunks across all workers.
-
-n = m*k / hire_fraction (default 0.2) and output goes to results/exp2/. --fixed-n N uses
-the same pool size N for every m instead and writes results/exp2_fixed_n/.
-
-Writes results/<out>/{sweep,probes,summary}.csv. Each config's sweep, each best response,
-and each finished config are saved in parts/, so a killed run resumes where it stopped.
+Sweeps W and recall over every shared lambda, then bisects on BR(lam) - lam for a symmetric
+Nash equilibrium. Writes results/exp2/{sweep,probes,summary}.csv (--fixed-n: results/exp2_fixed_n/).
 """
 
 import argparse
 import itertools
 import os
-import pickle
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")  # one BLAS thread per worker process
+
 import time
 from multiprocessing import Pool
 
@@ -27,7 +17,8 @@ import numpy as np
 import pandas as pd
 
 from monoculture import Market, lam_actions, lam_cell
-from monoculture.io import floats, ints, results_dir, save_config, save_csv
+from monoculture.io import (checkpoint_dir, floats, ints, load_pickle, results_dir, save_config,
+                            save_csv, save_pickle)
 
 _ARGS = None
 _MARKET = {}  # at most one market per worker, built on demand
@@ -50,6 +41,7 @@ def parse_args():
     p.add_argument("--chunks-per-worker", type=int, default=3)
     p.add_argument("--cache-mb", type=int, default=64)
     p.add_argument("--out", default=None)
+    p.add_argument("--fresh", action="store_true", help="discard saved partial results")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -76,21 +68,19 @@ def _init(args):
 
 def deviant_utility(market, x, lam_shared):
     # Per-trial utility of one firm playing x while the other m-1 play lam_shared,
-    # averaged over which of the m seats deviates (the firms are identical in expectation).
+    # averaged over which seat deviates.
     m = market.m
     total = 0.0
     for j in range(m):
         lams = [lam_shared] * m
         lams[j] = x
-        total = total + market.trial_outcomes(lams)[0][:, j]
+        total += market.trial_outcomes(lams)[0][:, j]
     return total / m
 
 
 def _work(task):
-    # mode "sweep": metrics with every firm at each lambda in cand.
-    # mode "br": seat-averaged deviant utility at each lambda in cand, others at lam_shared.
-    #   Returns the mean for every candidate, this chunk's best candidate, and the SE of its
-    #   per-trial gain over staying at lam_shared.
+    # "sweep": metrics with every firm at each lambda in cand.
+    # "br": deviant utility at each lambda in cand, plus this chunk's best and the SE of its gain.
     key, mode, lam_shared, cand = task
     if key not in _MARKET:
         _MARKET.clear()
@@ -113,22 +103,12 @@ def _work(task):
 
 
 def is_exact_nash(p):
-    # The best response is the shared lambda itself, or no better than it up to rounding.
-    # "Stay" (from the sweep) and "deviate to the same lambda" (from the best response) are
-    # averaged in different orders, so their difference is ~1e-17, not exactly 0.
+    # Gains below 1e-12 are floating-point rounding, not a real deviation.
     return p["br_lam"] == p["lam"] or p["deviation_gain"] <= 1e-12
 
 
 def is_eps_nash(p):
-    # No deviation gains more than one standard error of that gain.
     return is_exact_nash(p) or p["deviation_gain"] <= p["deviation_gain_se"]
-
-
-def atomic_pickle(obj, path):
-    tmp = path.with_suffix(".tmp")
-    with open(tmp, "wb") as f:
-        pickle.dump(obj, f)
-    os.replace(tmp, path)
 
 
 def run_config(pool, args, key, part, n_chunks, log):
@@ -145,19 +125,18 @@ def run_config(pool, args, key, part, n_chunks, log):
 
     sweep_file = part.with_suffix(".sweep.pkl")
     if sweep_file.exists():
-        s = pd.read_pickle(sweep_file)
+        s = load_pickle(sweep_file)
     else:
         rows = [r for c in pool.map(_work, [(key, "sweep", None, c) for c in chunks]) for r in c]
         s = pd.DataFrame(rows)
         for c, v in reversed(list(cfg.items())):
             s.insert(0, c, v)
         s["recall_public_topk"] = public["recall"]
-        atomic_pickle(s, sweep_file)
+        save_pickle(s, sweep_file)
     log(f"  m={m} k={k} theta={theta_p:g} n={n}: sweep of {len(acts)} actions done")
 
-    # Best responses are the slow part; keep each one so a restart does not redo it.
     probe_file = part.with_suffix(".probes.pkl")
-    probes = pickle.load(open(probe_file, "rb")) if probe_file.exists() else {}
+    probes = load_pickle(probe_file) if probe_file.exists() else {}
 
     def probe(i, why):
         lam = float(acts[i])
@@ -174,42 +153,38 @@ def run_config(pool, args, key, part, n_chunks, log):
             probes[lam] = {"lam": lam, "br_lam": float(acts[b]), "br_u": float(u[b]),
                            "u_self": u_self, "deviation_gain": gain, "deviation_gain_se": gain_se,
                            "why": why}
-            atomic_pickle(probes, probe_file)
+            save_pickle(probes, probe_file)
         return probes[lam]
-
-    exact, eps = is_exact_nash, is_eps_nash
 
     i_opt = int(s.W.idxmax())
     p_opt = probe(i_opt, "lam_opt")
     probe(len(acts) - 1, "public")
 
-    # Bisection for an exact symmetric Nash on action indices.
-    # Virtual ends: BR(lam) >= lam below index 0, <= above the last.
+    # Bisection on action indices. Virtual ends: BR(lam) >= lam below index 0, <= above the last.
     lo, hi = -1, len(acts)
     nash_i, kind = None, "none"
-    if exact(p_opt):
+    if is_exact_nash(p_opt):
         nash_i, kind = i_opt, "exact"
     else:
         lo, hi = (i_opt, hi) if p_opt["br_lam"] > p_opt["lam"] else (lo, i_opt)
         while hi - lo > 1:
             mid = (lo + hi) // 2
             p = probe(mid, "bisection")
-            if exact(p):
+            if is_exact_nash(p):
                 nash_i, kind = mid, "exact"
                 break
             lo, hi = (mid, hi) if p["br_lam"] > p["lam"] else (lo, mid)
-    # Report the highest-welfare symmetric Nash among the probes (several neighbors can be Nash),
-    # exact if any probe is exact, else epsilon.
+    # Report the highest-welfare symmetric Nash among the probes: exact if any, else epsilon.
     index = {float(a): i for i, a in enumerate(acts)}
-    for test, name in ((exact, "exact"), (eps, "epsilon")):
+    for test, name in ((is_exact_nash, "exact"), (is_eps_nash, "epsilon")):
         cand = [index[lam] for lam, p in probes.items() if test(p)]
         if cand:
             nash_i, kind = max(cand, key=lambda i: s.W.iloc[i]), name
             break
 
     pr = pd.DataFrame(list(probes.values()))
-    pr["is_exact_nash"] = [exact(p) for p in probes.values()]
-    pr["is_eps_nash"] = [eps(p) for p in probes.values()]
+    pr["is_exact_nash"] = [is_exact_nash(p) for p in probes.values()]
+    pr["is_eps_nash"] = [is_eps_nash(p) for p in probes.values()]
     for c, v in reversed(list(cfg.items())):
         pr.insert(0, c, v)
     pub, priv, opt = s.iloc[-1], s.iloc[0], s.iloc[i_opt]
@@ -220,15 +195,15 @@ def run_config(pool, args, key, part, n_chunks, log):
         "lam_opt": opt.lam, "lam_opt_lo": lo_opt, "lam_opt_hi": hi_opt,
         "W_opt": opt.W, "efficiency_opt": opt.efficiency,
         "opt_beats_both": opt.W > max(pub.W, priv.W),
-        "opt_is_symmetric_nash": exact(p_opt),
+        "opt_is_symmetric_nash": is_exact_nash(p_opt),
         "opt_deviation_gain": p_opt["deviation_gain"], "opt_br_lam": p_opt["br_lam"],
-        "public_is_symmetric_nash": exact(probes[1.0]),
+        "public_is_symmetric_nash": is_exact_nash(probes[1.0]),
         "public_br_lam": probes[1.0]["br_lam"],
         "public_deviation_gain": probes[1.0]["deviation_gain"],
         "nash_kind": kind,
         "lam_nash": float(acts[nash_i]) if nash_i is not None else float("nan"),
         "W_nash": float(s.W.iloc[nash_i]) if nash_i is not None else float("nan"),
-        # Without an exact equilibrium, BR jumps over lam between these two adjacent actions.
+        # Without an exact Nash, BR jumps over lam between these two adjacent actions.
         "bracket_lo": float(acts[lo]) if kind != "exact" and lo >= 0 else float("nan"),
         "bracket_hi": float(acts[hi]) if kind != "exact" and hi < len(acts) else float("nan"),
         "n_br_probes": len(probes),
@@ -237,10 +212,10 @@ def run_config(pool, args, key, part, n_chunks, log):
         "recall_at_opt": opt.recall,
         "recall_max": s.recall.max(), "lam_recall_max": s.lam.iloc[int(s.recall.idxmax())],
     }
-    atomic_pickle({"sweep": s, "probes": pr, "summary": summary}, part)
+    save_pickle({"sweep": s, "probes": pr, "summary": summary}, part)
     note = f"{kind} Nash lam={summary['lam_nash']:.4f}" if nash_i is not None else \
         f"no symmetric Nash (BR jumps over [{summary['bracket_lo']:.4f}, {summary['bracket_hi']:.4f}])"
-    log(f"CONFIG DONE m={m} k={k} theta={theta_p:g} n={n}: lam_opt={opt.lam:.4f}, {note}, "
+    log(f"done m={m} k={k} theta={theta_p:g} n={n}: lam_opt={opt.lam:.4f}, {note}, "
         f"{len(probes)} best responses ({time.time() - t0:.0f}s)")
 
 
@@ -251,8 +226,7 @@ def main():
     if args.quick:
         args.trials, args.ms, args.out = 1_000, [1, 2, 4], args.out + "_quick"
     out = results_dir(args.out)
-    parts = out / "parts"
-    parts.mkdir(exist_ok=True)
+    parts = checkpoint_dir(out, args)
     save_config(out, args)
     start = time.time()
 
@@ -276,13 +250,12 @@ def main():
                 continue
             run_config(pool, args, key, part, args.workers * args.chunks_per_worker, log)
 
-    res = [pickle.load(open(parts / f"m{m}_k{k}_t{t:g}.pkl", "rb")) for m, k, t, _ in keys]
+    res = [load_pickle(parts / f"m{m}_k{k}_t{t:g}.pkl") for m, k, t, _ in keys]
     save_csv(pd.concat([r["sweep"] for r in res], ignore_index=True), out / "sweep.csv")
     save_csv(pd.concat([r["probes"] for r in res], ignore_index=True), out / "probes.csv")
     save_csv(pd.DataFrame([r["summary"] for r in res]), out / "summary.csv")
-    log("ALL DONE")
+    log("finished")
 
 
 if __name__ == "__main__":
-    os.environ.setdefault("OMP_NUM_THREADS", "1")
     main()

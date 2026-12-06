@@ -58,8 +58,6 @@ def seat_averaged(m, lams):
     return u
 
 
-# ---- binary game -------------------------------------------------------------------------------
-
 def binary_utilities(args, thetas):
     if args.method == "exact":
         values = expected_order_statistics(args.values, args.n)
@@ -67,7 +65,7 @@ def binary_utilities(args, thetas):
         for i, j, theta_h, theta_a in cells(thetas):
             yield theta_h, theta_a, utilities_from_stats(stats[j], stats[i])
         return
-    for i, j, theta_h, theta_a in cells(thetas):
+    for _, _, theta_h, theta_a in cells(thetas):
         u = seat_averaged(market(args, theta_h, theta_a), [0.0, 1.0]).mean(axis=2)
         yield theta_h, theta_a, dict(u_AA=u[1, 1], u_AH=u[1, 0], u_HA=u[0, 1], u_HH=u[0, 0])
 
@@ -84,19 +82,17 @@ def binary_row(theta_h, theta_a, u):
                 monoculture_harm=bool(aa_eq and w_aa < w_hh))
 
 
-# ---- blended game ------------------------------------------------------------------------------
-
 def blend_utilities_grid(args, thetas, acts):
     # Yields U[a, b] (mean value of playing acts[a] against acts[b]) and, for mc, per-trial values.
     if args.method == "exact":
         values = expected_order_statistics(args.values, args.n)
         pref = preference_orders(args.n, acts)
         stats = [blend_stats(values, t, pref) for t in thetas]
-        for i, j, theta_h, theta_a in cells(thetas):
+        for i, _, theta_h, theta_a in cells(thetas):
             yield theta_h, theta_a, blend_utilities(theta_a, stats[i]), None
         return
     start = time.time()
-    for i, j, theta_h, theta_a in cells(thetas):
+    for _, j, theta_h, theta_a in cells(thetas):
         u = seat_averaged(market(args, theta_h, theta_a), acts)
         yield theta_h, theta_a, u.mean(axis=2), u
         if j == len(thetas) - 1:
@@ -104,9 +100,8 @@ def blend_utilities_grid(args, thetas, acts):
 
 
 def blend_row(theta_h, theta_a, U, u, acts):
-    # Nash means no strict gain (within TOL). Seats are identical: firm 1 gets U[a, b], firm 2
-    # U[b, a]. The symmetric Nash reported is the highest-welfare one. In mc, only where no exact
-    # symmetric Nash exists does an epsilon-Nash stand in (gain within one paired SE).
+    # Firm 1 gets U[a, b], firm 2 U[b, a]. Reports the highest-welfare symmetric Nash; in mc an
+    # epsilon-Nash (gain within one SE) stands in where no exact one exists.
     pub = len(acts) - 1  # acts is sorted, so lam = 1 is last
     W = U + U.T
     best = U.max(axis=0)  # best[b] = best value against b
@@ -133,7 +128,7 @@ def blend_row(theta_h, theta_a, U, u, acts):
         sym_nash_kind=kind if len(sym) else "none", n_sym_nash=len(sym),
         lam_sym_nash=acts[s] if s is not None else np.nan,
         W_sym_nash=diag[s] if s is not None else np.nan,
-        # K&R's harm, now with every action available: all-public is Nash but some profile is better.
+        # All-public is Nash but some profile has higher welfare.
         monoculture_harm=bool(aa_nash and W[a1, a2] > W[pub, pub] + TOL),
     )
     if u is not None:

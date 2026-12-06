@@ -34,7 +34,7 @@ def heatmaps(grid, n, thetas):
         br1, br2 = best_response_curves(g)
         opt = g.loc[g.W.idxmax()]
         nash = g[g.is_nash]
-        for row, (metric, name) in enumerate([("W", "W"), ("recall", "recall")]):
+        for row, metric in enumerate(["W", "recall"]):
             ax = axes[row, col]
             z = cells.pivot(index="lam2", columns="lam1", values=metric).loc[lams, lams].to_numpy()
             im = ax.pcolormesh(edges, edges, z, cmap=SEQUENTIAL, shading="flat", rasterized=True)
@@ -49,7 +49,7 @@ def heatmaps(grid, n, thetas):
                            edgecolors=SERIES["nash"]["color"], lw=0.6, zorder=7)
             heat_point(ax, [opt.lam1], [opt.lam2], "optimal")
             ax.set(aspect="equal", xlim=(0, 1), ylim=(0, 1),
-                   title=f"{name}, {theta('priv', theta_p)}",
+                   title=f"{metric}, {theta('priv', theta_p)}",
                    xlabel=r"$\lambda_1$", ylabel=r"$\lambda_2$")
             ax.grid(False)
     handles = [

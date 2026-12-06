@@ -6,14 +6,19 @@ lambda action. Writes results/exp4/{grid,summary}.csv.
 
 import argparse
 import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")  # one BLAS thread per worker process
+
 import time
 from multiprocessing import Pool
 
 import numpy as np
 import pandas as pd
 
+from monoculture.analysis import mean_se
 from monoculture.game import lam_actions, lam_breakpoints, lam_cell
-from monoculture.io import results_dir, save_config, save_csv
+from monoculture.io import (checkpoint_dir, load_pickle, results_dir, save_config, save_csv,
+                            save_pickle)
 from monoculture.mallows import kendall_tau_distance, sample_mallows
 from monoculture.market import _SCORE_SCALE
 
@@ -28,6 +33,7 @@ def parse_args():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--out", default="exp4")
+    p.add_argument("--fresh", action="store_true", help="discard saved partial results")
     p.add_argument("--quick", action="store_true")
     return p.parse_args()
 
@@ -66,10 +72,6 @@ def reference_tau(theta1, theta2, tau1, tau2):
     return tau1 if theta1 > theta2 else tau2
 
 
-def _mean_se(x, axis):
-    return x.mean(axis=axis), x.std(axis=axis, ddof=1) / np.sqrt(x.shape[axis])
-
-
 def setup(args):
     thetas = lin_grid(args.theta_min, args.theta_max, args.theta_step)
     lams = lam_actions(args.n)
@@ -95,7 +97,7 @@ def run_row(job):
     is_int = np.array([lam not in ties for lam in lams])
     pos1 = sample_mallows(th1, u1)
     tau1 = kendall_tau_distance(pos1)
-    t1_mean, t1_se = _mean_se(tau1, axis=0)
+    t1_mean, t1_se = mean_se(tau1, axis=0)
     rows, summaries = [], []
     for th2 in thetas:
         th2 = float(th2)
@@ -104,10 +106,10 @@ def run_row(job):
         per_trial = blend_taus(pos1, pos2, lams, tie)
         ref = reference_tau(th1, th2, tau1, tau2)
         delta = ref[None, :] - per_trial
-        tau_mean, tau_se = _mean_se(per_trial, axis=1)
-        delta_mean, delta_se = _mean_se(delta, axis=1)
+        tau_mean, tau_se = mean_se(per_trial, axis=1)
+        delta_mean, delta_se = mean_se(delta, axis=1)
         ref_mean = float(ref.mean())
-        t2_mean, t2_se = _mean_se(tau2, axis=0)
+        t2_mean, t2_se = mean_se(tau2, axis=0)
         # Lower tau is better. Ties break toward the lower lambda.
         i_best = int(np.argmin(tau_mean))
         for i, lam in enumerate(lams):
@@ -143,10 +145,7 @@ def run_row(job):
             "delta_best_int": float(delta_mean[j]),
         })
         summaries.append(summary)
-    tmp = part.with_suffix(".tmp")
-    with open(tmp, "wb") as f:
-        pd.to_pickle((rows, summaries), f)
-    os.replace(tmp, part)
+    save_pickle((rows, summaries), part)
     return th1, time.time() - t0, False
 
 
@@ -156,8 +155,7 @@ def main():
         args.trials, args.theta_step = 1_000, 0.5
         args.theta_min, args.theta_max, args.out = 0.5, 2.0, args.out + "_quick"
     out = results_dir(args.out)
-    parts = out / "parts"
-    parts.mkdir(exist_ok=True)
+    parts = checkpoint_dir(out, args)
     save_config(out, args)
     thetas, lams, *_ = setup(args)
     print(f"{len(thetas)} theta1 rows x {len(thetas)} theta2, {len(lams)} lambdas, "
@@ -173,7 +171,7 @@ def main():
 
     rows, summaries = [], []
     for _, _, part in jobs:
-        r, s_ = pd.read_pickle(part)
+        r, s_ = load_pickle(part)
         rows += r
         summaries += s_
     save_csv(pd.DataFrame(rows), out / "grid.csv")

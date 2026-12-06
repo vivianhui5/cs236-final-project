@@ -120,14 +120,14 @@ class Market:
 
     def evaluate(self, lams):
         lams = self._check_lams(lams)
-        per_dm, overlap = self.trial_outcomes(lams)
-        welfare = per_dm.sum(axis=1)
+        per_firm, overlap = self.trial_outcomes(lams)
+        welfare = per_firm.sum(axis=1)
         recall = overlap / self.ell
         sqrt_t = np.sqrt(self.trials)
         return Outcome(
             lams=tuple(lams),
-            utility=per_dm.mean(axis=0),
-            utility_se=per_dm.std(axis=0, ddof=1) / sqrt_t,
+            utility=per_firm.mean(axis=0),
+            utility_se=per_firm.std(axis=0, ddof=1) / sqrt_t,
             welfare=float(welfare.mean()),
             welfare_se=float(welfare.std(ddof=1) / sqrt_t),
             efficiency=float(welfare.mean() / self.max_welfare),

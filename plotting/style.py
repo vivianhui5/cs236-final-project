@@ -1,8 +1,4 @@
-"""Shared figure style: fonts, colors, series labels, colormaps, loading, saving.
-
-Every plot script takes its look from here. A concept (optimal, symmetric Nash, all-public, ...)
-has one color, line style, marker, and label in every figure.
-"""
+"""Shared figure style: each concept (optimal, symmetric Nash, ...) looks the same in every figure."""
 
 import matplotlib
 
@@ -15,7 +11,6 @@ from matplotlib.lines import Line2D
 
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
-# Matplotlib's default font (DejaVu Sans) everywhere.
 plt.rcParams.update({
     "font.size": 9,
     "axes.labelsize": 9,
@@ -39,19 +34,16 @@ BLUE, ORANGE, DARK, GREEN = "#2a78d6", "#eb6834", "#52514e", "#1baf7a"
 PURPLE, RED, LIGHT = "#7b4fbf", "#d1453b", "#a5a39d"
 INK, MUTED = "#0b0b0b", "0.35"  # plain data lines and annotation text
 
-# One entry per concept. `line` is for curves, `marker` for points on heatmaps.
+# `marker` is for curves, `heat_marker` for points on heatmaps.
 SERIES = {
     "optimal": dict(label="optimal", color=BLUE, ls="-", marker="o", heat_marker="*"),
     "nash": dict(label="symmetric Nash", color=ORANGE, ls="--", marker="D", heat_marker="o"),
-    # Shown only where no exact Nash exists: no deviation gains more than one SE of that gain.
-    "nash_eps": dict(label=r"$\varepsilon$-Nash", color=ORANGE, ls="none",
-                     marker="D"),
+    "nash_eps": dict(label=r"$\varepsilon$-Nash", color=ORANGE, ls="none", marker="D"),
     "public": dict(label=r"all-public ($\lambda = 1$)", color=DARK, ls="-", marker=None),
     "private": dict(label=r"all-private ($\lambda = 0$)", color=GREEN, ls="-.", marker=None),
     "best_response": dict(label="best response", color=PURPLE, ls="-", marker="^"),
+    "recall_best": dict(label="best for recall", color=INK, ls=":", marker="o"),
 }
-
-SERIES["recall_best"] = dict(label="best for recall", color=INK, ls=":", marker="o")
 
 
 def theta(name, value=None):
@@ -71,8 +63,7 @@ def setting(**kw):
 
 SEQUENTIAL = plt.get_cmap("viridis").copy()  # levels: W, recall, Kendall tau
 SEQUENTIAL.set_bad("white")
-# Differences, centered at 0: magenta for losses, green for gains (colorblind-safe PiYG). Neither
-# end is a series color, so the blue and orange markers stand out.
+# Differences centered at 0: magenta losses, green gains (colorblind-safe PiYG).
 DIVERGING = LinearSegmentedColormap.from_list(
     "diverging", ["#8e0152", "#de77ae", "#f7f7f7", "#7fbc41", "#276419"])
 DIVERGING.set_bad("white")
@@ -136,13 +127,8 @@ def load(exp, name):
 
 
 def save(fig, exp, name):
-    # PNG only.
     path = RESULTS_DIR / exp / "figures" / f"{name}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
     plt.close(fig)
     print(f"  wrote {path.relative_to(REPO_ROOT)}")
-
-
-def fmt_theta(value):
-    return f"{float(value):.4g}"

@@ -1,13 +1,7 @@
-"""Figure for experiments/exp4.py: does blending two Mallows rankings get closer to the truth?
+"""Figure for exp4: Kendall-tau change from blending two Mallows rankings.
 
-Usage: python plotting/plot_exp4.py [results_name], default exp4.
-Ranking 1 is drawn as the public ranking (x, theta_pub) and ranking 2 as the private one
-(y, theta_priv). Only theta_pub >= theta_priv is drawn; the other half mirrors it.
-(a) and (b): Kendall-tau inversions removed relative to the more accurate ranking, in percent,
-at equal weight (lambda = 0.5) and at the best lambda. (c): the best lambda, the weight on public.
-On the drawn half the public ranking is the more accurate one, so the figures call it that.
-blend.png has all three panels. blend_best.png and blend_best_vertical.png have (b) and (c)
-only, side by side and stacked.
+Usage: python plotting/plot_exp4.py [results_name]. Only theta_pub >= theta_priv is drawn; the
+other half mirrors it.
 """
 
 import sys
@@ -18,6 +12,8 @@ import numpy as np
 from style import DIVERGING, LAM_LABEL, SEQUENTIAL, load, save, setting, theta
 
 EXP = sys.argv[1] if len(sys.argv) > 1 else "exp4"
+PCT = lambda v, _: "0" if abs(v) < 1e-9 else f"{v:+.0f}%".replace("-", "−")
+GAIN_LABEL = "inversions removed vs. the public ranking"
 
 
 def lower_triangle(summary, column):
@@ -48,9 +44,6 @@ def colorbar(fig, im, axes, label, fmt, **kw):
     cb.update_ticks()
 
 
-PCT = lambda v, _: "0" if abs(v) < 1e-9 else f"{v:+.0f}%".replace("-", "−")
-GAIN_LABEL = "inversions removed vs. the public ranking"
-
 
 def best_panels(fig, b, c, thetas, best, lam, titles):
     # The blend at the best lambda and the best lambda itself.
@@ -71,8 +64,7 @@ def main():
     eq, best = 100 * eq, 100 * best
     r = s.iloc[0]
     title = f"Blending two independent Mallows rankings {setting(n=r.n)}"
-    # One symmetric scale for (a) and (b), centered at 0: green helps, magenta hurts. Losses
-    # beyond the largest gain (only equal weight with very unequal accuracies) saturate.
+    # One scale for (a) and (b), centered at 0. Losses beyond the largest gain saturate.
     top = float(np.nanmax([eq, best]))
     norm = plt.Normalize(-top, top)
 

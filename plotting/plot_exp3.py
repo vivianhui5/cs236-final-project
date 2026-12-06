@@ -1,11 +1,6 @@
-"""Figure for experiments/exp3.py: what one noisy decision maker costs, by weighting scheme.
+"""Figure for exp3: recall cost of one noisy decision maker, by weighting scheme.
 
-Usage: python plotting/plot_exp3.py [results_name], default exp3.
-(a) Recall with the noisy decision maker present, relative to all-public (equal lambda = 1).
-(b) Recall lost to the noisy decision maker: recall with decision maker 0's ranking redrawn at
-    normal accuracy minus recall with it. Zero for all-public, where no decision maker uses its
-    private ranking.
-The weights decision makers choose under best response are in deltas.csv (lam_p_*, lam_others_*).
+Usage: python plotting/plot_exp3.py [results_name].
 """
 
 import json
@@ -71,8 +66,7 @@ def main():
     colors = equal_lam_colors(equal)
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.2), layout="constrained")
 
-    # (a) Does a scheme beat all-public with the noisy decision maker present? Equal lambda = 0 is far
-    # below the rest, so it is left out of this panel.
+    # (a) Recall vs all-public. Equal lambda = 0 is far below the rest, so it is left out.
     shown = [k for k in equal if k != "0"] + ["BR"]
     scheme_lines(a, d, "vs_public", shown, colors)
     a.axhline(0, **line_kw("public", lw=1.0))

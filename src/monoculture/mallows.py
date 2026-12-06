@@ -16,17 +16,12 @@ def dispersion_from_theta(theta):
 
 
 def sample_mallows(theta, uniforms):
-    # Repeated insertion. Candidate i goes into slot p in 0..i among candidates 0..i-1,
-    # creating i - p inversions, with probability ∝ dispersion ** (i - p).
-    # Column 0 of `uniforms` (T, n) is unused: candidate 0 has only one slot.
-    # Same `uniforms` with a larger theta puts every candidate in the same or a later
-    # slot, so the Kendall tau (count) of each trial can only fall (tested). The set of
-    # inverted pairs can still change: a pair can be inverted at the larger theta only.
+    # Repeated insertion: candidate i goes into slot p in 0..i, creating i - p inversions, with
+    # probability ∝ dispersion ** (i - p). Reusing `uniforms` (T, n) at a new theta couples draws.
     dispersion = float(dispersion_from_theta(theta))
     T, n = uniforms.shape
     pos = np.zeros((T, n), dtype=np.int64)
     for i in range(1, n):
-        # slot p in 0..i; inversions = i - p
         weights = dispersion ** (i - np.arange(i + 1, dtype=float))
         cdf = np.cumsum(weights)
         cdf /= cdf[-1]

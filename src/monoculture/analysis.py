@@ -1,6 +1,10 @@
 import numpy as np
 
 
+def mean_se(x, axis=-1):
+    return x.mean(axis=axis), x.std(axis=axis, ddof=1) / np.sqrt(x.shape[axis])
+
+
 def best_response_curves(cfg_grid):
     # Best response to each opponent action. idxmax keeps the first row, and the grid
     # is sorted by lambda, so utility ties go to the lower lambda.
