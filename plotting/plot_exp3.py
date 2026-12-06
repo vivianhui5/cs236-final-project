@@ -3,7 +3,8 @@
 Usage: python plotting/plot_exp3.py [results_name], default exp3.
 (a) Recall with the noisy decision maker present, relative to all-public (equal lambda = 1).
 (b) Recall lost to the noisy decision maker: recall with decision maker 0's ranking redrawn at
-    normal accuracy minus recall with it. Zero for all-public, where no decision maker uses its private ranking.
+    normal accuracy minus recall with it. Zero for all-public, where no decision maker uses its
+    private ranking.
 The weights decision makers choose under best response are in deltas.csv (lam_p_*, lam_others_*).
 """
 

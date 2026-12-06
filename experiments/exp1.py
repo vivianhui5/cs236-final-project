@@ -1,4 +1,7 @@
-"""exp1: two firms, every (lam1, lam2) action pair. Sweep theta_private. Writes results/exp1/{grid,summary}.csv."""
+"""exp1: two firms, every (lam1, lam2) action pair. Sweep theta_private.
+
+Writes results/exp1/{grid,summary}.csv.
+"""
 
 import argparse
 import os

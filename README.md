@@ -1,8 +1,12 @@
 # Blending public and private rankings
 
+Aarna Pal-Yadav and Vivian Hui. Code for the CS236 final project.
+
 Firms hire from one pool. Every candidate has a latent skill that is worth the same to every firm. Each firm sees a shared public ranking and its own noisier private ranking, and chooses how to blend them.
 
-This extends Kleinberg and Raghavan, *Algorithmic Monoculture and Social Welfare* (PNAS 2021). In that paper each firm uses the public ranking or its private ranking. Here each firm picks a weight on the public ranking. Rankings are Mallows draws. The weight is chosen from the exact set of blend behaviors, not from a uniform grid.
+This extends Kleinberg and Raghavan, *Algorithmic Monoculture and Social Welfare* (PNAS 2021). In that paper each firm uses the public ranking or its private ranking. Here each firm picks a weight on the public ranking. Rankings are Mallows draws. The weight ranges over every distinct blend behavior, so results hold for every weight in [0, 1].
+
+The paper and the figures say "decision maker"; the code and CSV columns say "firm". They mean the same thing.
 
 ## Model
 
@@ -19,15 +23,15 @@ This extends Kleinberg and Raghavan, *Algorithmic Monoculture and Social Welfare
 
 ## Experiments
 
-exp0 replicates Kleinberg and Raghavan's binary game and adds blending to it. exp1 to exp4 use Mallows rankings and the exact lambda actions. Each run writes `results/<name>/config.json` next to its CSVs. Plot scripts only read those CSVs.
+exp0 replicates Kleinberg and Raghavan's binary game and adds blending to it. exp1 to exp4 study the blended game at larger sizes. Each run writes `results/<name>/config.json` next to its CSVs. Plot scripts only read those CSVs.
 
 | | Question | Default run | Outputs |
 |---|---|---|---|
-| exp0 | K&R Figure 3, then the same game with blending. Where is all-public an equilibrium with lower welfare than an alternative, and does blending remove that? | `n=3`, uniform values, `theta` 0 to 4; `--game binary` (A or H) or `blend` (7 exact actions); exact (101x101) or `--method mc` (41x41, 20k trials) | `results/exp0/equilibria{_blend}{_mc}.csv`; figures `equilibrium_regions{_mc}.png`, `comparison{_mc}.png` |
+| exp0 | K&R Figure 3, then the same game with blending. Where is all-public an equilibrium with lower welfare than an alternative, and does blending remove that? | `n=3`, uniform values, `theta` 0 to 4; `--game binary` (A or H) or `blend` (7 exact actions); exact (101x101) or `--method mc` (41x41, 20k trials) | `results/exp0/equilibria{_blend}{_mc}.csv`; figures `equilibrium_regions{_mc}.png`, `comparison{_vertical}{_mc}.png` |
 | exp1 | Two firms. Does a blend beat both corners, and is the welfare-best blend a Nash equilibrium? | `n=10`, `k=1`, `theta_public=1`, `theta_private` from 0.5 to 1.0 by 0.01, 10k trials | `results/exp1/summary.csv`; figures `welfare.png`, `summary.png`, `heatmaps.png`. `grid.csv` is not in git (about 200 MB) and only the heatmaps need it. |
-| exp2 | Many firms, one shared weight, hired fraction fixed at 20%. Is the welfare-best shared weight a symmetric Nash? | `m` in {1, 2, 3, 4, 6, 8}, `k=1`, `theta_public=1`, `theta_private=0.5`, 5k trials | `results/exp2/{sweep,probes,summary}.csv`; figure `heatmaps.png` |
+| exp2 | Many firms, one shared weight, hired fraction fixed at 20%. Is the welfare-best shared weight a symmetric Nash? | `m` in {1, 2, 3, 4, 6, 8}, `k=1`, `theta_public=1`, `theta_private=0.5`, 5k trials; `--fixed-n N` holds the pool at `N` instead | `results/exp2/{sweep,probes,summary}.csv`; figure `heatmaps.png` |
 | exp3 | One firm has a much noisier private ranking. How much recall does it cost, with equal weights vs best responses? | `n=50`, `k=1`, `m` in {2, 3, 4, 6, 8}, `theta_public=1`, `theta_base=0.5`, `theta_noisy=0.05`, 5k trials | `results/exp3/{results,deltas,trace}.csv`; figure `harm.png` |
-| exp4 | No hiring. Does blending two Mallows rankings reduce Kendall-tau distance to the truth? | `n=10`, `theta` from 0.1 to 2.0 by 0.1, 10k trials | `results/exp4/{grid,summary}.csv`; figure `blend.png` |
+| exp4 | No hiring. Does blending two Mallows rankings reduce Kendall-tau distance to the truth? | `n=10`, `theta` from 0.1 to 2.0 by 0.1, 10k trials | `results/exp4/{grid,summary}.csv`; figures `blend.png`, `blend_best{_vertical}.png` |
 
 exp3 compares equal weights with best-response dynamics on the exact actions. Each scheme is run twice on coupled markets: `with_p` (firm 0 keeps the noisy ranking) and `replaced` (firm 0's ranking is redrawn at `theta_base`). `delta_p = recall(replaced) - recall(with_p)`. Positive means the noisy firm lowered recall.
 
@@ -48,7 +52,7 @@ From the repo root, with the venv Python so `monoculture` imports. With `make` (
 ```bash
 make setup
 make test
-make exp0    # K&R Figure 3, exact and Monte Carlo
+make exp0    # K&R Figure 3 and its blended version, exact and Monte Carlo
 make exp1    # regenerates the two-firm grid, then the figures
 make exp2
 make exp3

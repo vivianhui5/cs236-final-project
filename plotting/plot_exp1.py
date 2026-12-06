@@ -39,8 +39,8 @@ def heatmaps(grid, n, thetas):
             z = cells.pivot(index="lam2", columns="lam1", values=metric).loc[lams, lams].to_numpy()
             im = ax.pcolormesh(edges, edges, z, cmap=SEQUENTIAL, shading="flat", rasterized=True)
             fig.colorbar(im, ax=ax, fraction=0.046)
-            ax.plot(br1.lam1, br1.lam2, color="white", lw=1.0, label="best response, firm 1")
-            ax.plot(br2.lam1, br2.lam2, color="white", lw=1.0, ls="--", label="best response, firm 2")
+            ax.plot(br1.lam1, br1.lam2, color="white", lw=1.0)
+            ax.plot(br2.lam1, br2.lam2, color="white", lw=1.0, ls="--")
             if (nash.nash_kind == "exact").all():
                 ax.scatter(nash.lam1, nash.lam2, s=30, color=SERIES["nash"]["color"],
                            edgecolors="white", lw=0.4, zorder=7)
@@ -53,8 +53,8 @@ def heatmaps(grid, n, thetas):
                    xlabel=r"$\lambda_1$", ylabel=r"$\lambda_2$")
             ax.grid(False)
     handles = [
-        Line2D([0], [0], color=INK, lw=1.0, label="best response, firm 1"),
-        Line2D([0], [0], color=INK, lw=1.0, ls="--", label="best response, firm 2"),
+        Line2D([0], [0], color=INK, lw=1.0, label="best response, decision maker 1"),
+        Line2D([0], [0], color=INK, lw=1.0, ls="--", label="best response, decision maker 2"),
         Line2D([0], [0], color="none", marker="o", ms=6, mfc=SERIES["nash"]["color"], mec="white",
                label="Nash profile"),
         Line2D([0], [0], color="none", marker="*", ms=10, mfc=SERIES["optimal"]["color"],
@@ -65,7 +65,7 @@ def heatmaps(grid, n, thetas):
                               mec=SERIES["nash"]["color"], label=SERIES["nash_eps"]["label"]))
     fig.legend(handles=handles, loc="outside lower center", ncol=len(handles))
     g0 = grid.iloc[0]
-    fig.suptitle(f"Two firms {setting(n=n, k=g0.k, theta_pub=g0.theta_public)}")
+    fig.suptitle(f"Two decision makers {setting(n=n, k=g0.k, theta_pub=g0.theta_public)}")
     save(fig, EXP, "heatmaps")
 
 

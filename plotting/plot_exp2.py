@@ -2,8 +2,9 @@
 
 Usage: python plotting/plot_exp2.py [results_name], default exp2.
 Each column is one m. Its cells are the intervals between that pool's tie points, drawn at
-their true lambda widths. (a) is the welfare gain over all-public, W(lam) / W(1) - 1. (b) is recall minus the all-public recall (the public top m*k). Each
-panel marks the shared lambda that is best for its own measure.
+their true lambda widths. (a) is the welfare gain over all-public, W(lam) / W(1) - 1.
+(b) is recall minus the all-public recall (the public top m*k). Each panel marks the shared
+lambda that is best for its own measure.
 """
 
 import sys

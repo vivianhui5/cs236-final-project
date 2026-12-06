@@ -3,10 +3,11 @@
 For each config: W and recall at every shared lambda action, then a search for a symmetric
 Nash equilibrium by bisection on the sign of BR(lam) - lam. BR(lam) is the best action for
 one firm when the other m-1 firms play lam, with that firm's utility averaged over which
-seat deviates. A shared lambda is Nash when the best deviation gains no more than one
-standard error of that gain (epsilon-Nash). The bisection looks for an exact Nash; if it
-ends without one, the highest-welfare epsilon-Nash among the probed weights is reported, and
-nash_kind says which. Deviations at lam_opt and lam = 1 are always checked. Every sweep and best response is split into chunks across all worker processes.
+seat deviates. A shared lambda is exact Nash when no deviation gains (beyond 1e-12 rounding).
+The bisection stops at the first exact Nash. If it ends without one, the highest-welfare
+epsilon-Nash among the probed weights is reported instead: the best deviation gains no more
+than one standard error of that gain. nash_kind says which. Deviations at lam_opt and lam = 1
+are always checked. Every sweep and best response is split into chunks across all workers.
 
 n = m*k / hire_fraction (default 0.2) and output goes to results/exp2/. --fixed-n N uses
 the same pool size N for every m instead and writes results/exp2_fixed_n/.
