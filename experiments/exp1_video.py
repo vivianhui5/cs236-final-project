@@ -68,25 +68,16 @@ def cell_seed(base, theta, lam1, lam2):
     ) % (2**31 - 1)
 
 
-def run_theta(job):
-    theta, n, k, theta_public, trials, grid, base_seed, ranking = job
-    rows = []
-    for lam1 in grid:
-        for lam2 in grid:
-            # New skills and new rankings for this weight pair. Skills are 20
-            # normal draws, sorted so index 0 is the best; rankings are noise
-            # around that order (Mallows, or Gaussian RUM).
-            market = Market(
-                n, k, theta_public, [float(theta), float(theta)], "gaussian", trials,
-                cell_seed(base_seed, theta, lam1, lam2), resample_values=True, ranking=ranking,
-            )
-            o = market.evaluate([lam1, lam2])
-            rows.append({
-                "theta_private": float(theta), "lam1": float(lam1), "lam2": float(lam2),
-                "U1": o.utility[0], "U2": o.utility[1],
-                "W": o.welfare, "W_se": o.welfare_se,
-                "jaccard": o.jaccard,
-            })
+def grid_row(theta, lam1, lam2, o):
+    return {
+        "theta_private": float(theta), "lam1": float(lam1), "lam2": float(lam2),
+        "U1": o.utility[0], "U2": o.utility[1],
+        "W": o.welfare, "W_se": o.welfare_se,
+        "jaccard": o.jaccard,
+    }
+
+
+def summarize(theta, rows, w_private):
     g = add_deviation_gains(pd.DataFrame(rows), [])
     opt = g.loc[g.W.idxmax()]
     nash = g[g.is_nash]
@@ -96,48 +87,40 @@ def run_theta(job):
         "n_nash": len(nash),
         "nash": ";".join(f"({r.lam1:g},{r.lam2:g})" for r in nash.itertuples()),
         "W_public": g[(g.lam1 == 1) & (g.lam2 == 1)].iloc[0].W,
-        "W_private": g[(g.lam1 == 0) & (g.lam2 == 0)].iloc[0].W,
+        "W_private": w_private if w_private is not None else g[(g.lam1 == 0) & (g.lam2 == 0)].iloc[0].W,
     }
     return g, summary
 
 
+def run_theta(job):
+    # Independent trials per cell: fresh normal skills (sorted, index 0 best) and fresh rankings.
+    theta, n, k, theta_public, trials, grid, base_seed, ranking = job
+    rows = []
+    for lam1 in grid:
+        for lam2 in grid:
+            market = Market(
+                n, k, theta_public, [float(theta), float(theta)], "gaussian", trials,
+                cell_seed(base_seed, theta, lam1, lam2), resample_values=True, ranking=ranking,
+            )
+            rows.append(grid_row(theta, lam1, lam2, market.evaluate([lam1, lam2])))
+    return summarize(theta, rows, None)
+
+
 def run_shared_theta(job):
-    # Skills stay at the expected value of each rank. One set of rankings is
-    # reused for every weight. Every theta builds its market from the same seed,
-    # so private rankings come from the same random numbers as theta changes
-    # (the same draws with_private_theta gives; tests/test_market.py checks this).
+    # Expected skills, one set of trials for every weight. Same seed at every theta, so
+    # private rankings stay coupled across frames.
     theta, args, grid = job
     market = Market(
         args.n, args.k, args.theta_public, [float(theta), float(theta)],
         "gaussian", args.trials, args.seed, cache_mb=args.cache_mb, ranking=args.ranking,
     )
-    rows = []
-    for lam1 in grid:
-        for lam2 in grid:
-            o = market.evaluate([lam1, lam2])
-            rows.append({
-                "theta_private": float(theta), "lam1": float(lam1), "lam2": float(lam2),
-                "U1": o.utility[0], "U2": o.utility[1],
-                "W": o.welfare, "W_se": o.welfare_se,
-                "jaccard": o.jaccard,
-            })
-    g = add_deviation_gains(pd.DataFrame(rows), [])
-    opt = g.loc[g.W.idxmax()]
-    nash = g[g.is_nash]
-    summary = {
-        "theta_private": float(theta),
-        "lam1_opt": opt.lam1, "lam2_opt": opt.lam2, "W_opt": opt.W,
-        "n_nash": len(nash),
-        "nash": ";".join(f"({r.lam1:g},{r.lam2:g})" for r in nash.itertuples()),
-        "W_public": g[(g.lam1 == 1) & (g.lam2 == 1)].iloc[0].W,
-        "W_private": market.evaluate([0.0, 0.0]).welfare,
-    }
-    return g, summary
+    rows = [grid_row(theta, l1, l2, market.evaluate([l1, l2])) for l1 in grid for l2 in grid]
+    # --lam-min can drop the (0, 0) cell, so score all-private directly.
+    return summarize(theta, rows, market.evaluate([0.0, 0.0]).welfare)
 
 
 def run_shared(args, thetas, out):
-    # Each theta is saved to out/parts/ as soon as it finishes, and thetas already
-    # there are skipped, so a stopped run can be resumed by rerunning the command.
+    # Each theta is saved to out/parts/ when it finishes; rerunning resumes from there.
     grid = lam_grid(args.lam_step)
     grid = grid[grid >= args.lam_min - 1e-9]
     parts = out / "parts"

@@ -1,27 +1,20 @@
-"""Paper figures for exp3: one inaccurate firm, equal vs firm-specific blending weights.
+"""Paper figures for exp3: one inaccurate firm, equal vs firm-specific weights.
 
-Each scheme is run on two coupled markets: `with_p` (firm 0 has the noisy private
-ranking) and `replaced` (firm 0's private ranking redrawn at the normal accuracy).
-Harm from the noisy firm = recall(replaced) - recall(with_p), where recall is the
-share of the true top ell = m candidates who are hired (per-trial `overlap` / ell).
-
-Writes to results/exp3_heterogeneous/figures/:
-  harm_main.*       (a) recall lost to the noisy firm vs m, per scheme; (b) chosen weights
-  harm_incidence.*  change in the noisy firm's and the other firms' hire value
+Harm from the noisy firm = recall(replaced) - recall(with_p), where `replaced`
+redraws firm 0's private ranking at the normal accuracy on the same draws.
 """
 
 import json
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.lines import Line2D
 
-from common import load
-from monoculture.io import REPO_ROOT, RESULTS_DIR
+from common import MINUS, load, paper_style
+from common import save as save_fig
+from monoculture.io import RESULTS_DIR
 
 EXP = "exp3_heterogeneous"
-MINUS = "−"
 
 C_BR = "#eb6834"
 C_NOISY = "#e34948"
@@ -29,35 +22,11 @@ C_OTHER = "#52514e"
 # Equal-weight schemes: light (all-private) to dark (mostly public).
 EQUAL_COLORS = {"0": "#a8c8ef", "0.25": "#6fa3e3", "0.5": "#2a78d6", "0.75": "#1a4f91"}
 
-plt.rcParams.update({
-    "font.family": "serif",
-    "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
-    "mathtext.fontset": "stix",
-    "font.size": 9,
-    "axes.labelsize": 9,
-    "axes.titlesize": 9.5,
-    "xtick.labelsize": 8,
-    "ytick.labelsize": 8,
-    "legend.fontsize": 7.5,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "axes.grid": True,
-    "grid.alpha": 0.25,
-    "grid.linewidth": 0.5,
-    "axes.linewidth": 0.6,
-    "pdf.fonttype": 42,
-    "savefig.bbox": "tight",
-    "savefig.dpi": 300,
-})
+paper_style(**{"legend.fontsize": 7.5})
 
 
 def save(fig, name):
-    out = RESULTS_DIR / EXP / "figures"
-    out.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(out / f"{name}.{ext}")
-        print(f"  wrote {(out / f'{name}.{ext}').relative_to(REPO_ROOT)}")
-    plt.close(fig)
+    save_fig(fig, EXP, name, formats=("pdf", "png"))
 
 
 def scheme_key(row):
@@ -114,32 +83,31 @@ def pp_axis(ax):
 
 
 def fig_main(results, d, cfg):
-    fig, (r, a, b) = plt.subplots(1, 3, figsize=(6.75, 2.6), layout="constrained")
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(6.75, 2.6), layout="constrained")
     ms = sorted(d.m.unique())
     keys = ["0", "0.25", "0.5", "0.75", "BR"]
 
-    # (a) recall achieved with the noisy firm present, relative to all firms following
-    # the public ranking (equal lambda = 1). Harm alone can't show this: lambda = 1
-    # has zero harm because nobody uses a private ranking, yet recovers less.
+    # (a) recall with the noisy firm present, relative to equal lambda = 1. Harm alone
+    # can't show this: lambda = 1 has zero harm by construction yet recovers less.
     base = d[d.key == "1"].set_index("m").recall_with_p
     d = d.assign(rec_vs_public=d.recall_with_p - d.m.map(base))
-    # Equal lambda = 0 is left out of this panel only: at -24 to -10 pp it would squash the rest.
+    # Equal lambda = 0 is left out of (a) only; it would squash the other lines.
     shown = [k for k in keys if k != "0"]
-    scheme_lines(r, d, "rec_vs_public", shown)
-    r.axhline(0, color=C_OTHER, lw=1.0)
+    scheme_lines(a, d, "rec_vs_public", shown)
+    a.axhline(0, color=C_OTHER, lw=1.0)
     vals = d[d.key.isin(shown)].rec_vs_public
-    r.set_ylim(vals.min() - 0.008, vals.max() + 0.012)
+    a.set_ylim(vals.min() - 0.008, vals.max() + 0.012)
     worst = d[d.key == "0"].rec_vs_public
-    r.set_ylabel("recall vs. all-public (pp)")
-    r.set_title("(a) Recovery with the noisy firm", loc="left")
+    a.set_ylabel("recall vs. all-public (pp)")
+    a.set_title("(a) Recovery with the noisy firm", loc="left")
 
     # (b) recall lost because firm 0 is noisy, per scheme.
-    scheme_lines(a, d, "harm_recall", keys)
-    a.axhline(0, color=C_OTHER, lw=1.0)
-    a.set_ylabel("recall lost to the noisy firm (pp)")
-    a.set_title("(b) Harm from the noisy firm", loc="left")
+    scheme_lines(b, d, "harm_recall", keys)
+    b.axhline(0, color=C_OTHER, lw=1.0)
+    b.set_ylabel("recall lost to the noisy firm (pp)")
+    b.set_title("(b) Harm from the noisy firm", loc="left")
 
-    for ax in (r, a):
+    for ax in (a, b):
         ax.set_xticks(ms)
         ax.set_xlabel(r"number of firms $m$")
         pp_axis(ax)
@@ -148,7 +116,7 @@ def fig_main(results, d, cfg):
                loc="outside upper center", ncol=3, frameon=False, fontsize=7, columnspacing=1.0,
                handlelength=1.8)
 
-    # (b) weights chosen under best response, with and without the noisy firm.
+    # (c) best-response weights, with and without the noisy firm.
     br = results[results.scheme == "accuracy_aware"].copy()
     off = {"with_p": -0.17, "replaced": 0.17}
     for row in br.itertuples():
@@ -161,17 +129,17 @@ def fig_main(results, d, cfg):
         for v in np.unique(others):
             idx = np.flatnonzero(others == v)
             jitter[idx] = (np.arange(len(idx)) - (len(idx) - 1) / 2) * 0.07
-        b.scatter(x0 + jitter, others, s=14, color=C_OTHER, alpha=0.35 if faded else 0.85, lw=0, zorder=3)
-        b.scatter([x0], [lams[0]], s=34, marker="D", zorder=4,
+        c.scatter(x0 + jitter, others, s=14, color=C_OTHER, alpha=0.35 if faded else 0.85, lw=0, zorder=3)
+        c.scatter([x0], [lams[0]], s=34, marker="D", zorder=4,
                   facecolor="white" if faded else C_NOISY, edgecolor=C_NOISY, lw=1.1)
         if not row.converged:
-            b.annotate(r"$\dagger$", (x0, max(lams) + 0.03), ha="center", fontsize=8, color="0.3")
-    b.set_xticks(ms)
-    b.set_ylim(0.3, 1.05)
-    b.set_xlabel(r"number of firms $m$")
-    b.set_ylabel(r"weight on public $\lambda_j$")
-    b.set_title("(c) Best-response weights", loc="left")
-    b.legend(handles=[
+            c.annotate(r"$\dagger$", (x0, max(lams) + 0.03), ha="center", fontsize=8, color="0.3")
+    c.set_xticks(ms)
+    c.set_ylim(0.3, 1.05)
+    c.set_xlabel(r"number of firms $m$")
+    c.set_ylabel(r"weight on public $\lambda_j$")
+    c.set_title("(c) Best-response weights", loc="left")
+    c.legend(handles=[
         Line2D([0], [0], color="none", marker="D", ms=5.5, mfc=C_NOISY, mec=C_NOISY,
                label=rf"noisy firm ($\theta={cfg['theta_noisy'][0]:.2f}$), left column"),
         Line2D([0], [0], color="none", marker="D", ms=5.5, mfc="white", mec=C_NOISY,

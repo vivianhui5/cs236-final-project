@@ -1,6 +1,3 @@
-import pandas as pd
-
-
 def add_deviation_gains(grid, by):
     # gain_j = best unilateral move for firm j. Nash on the grid iff both gains are 0.
     grid = grid.copy()

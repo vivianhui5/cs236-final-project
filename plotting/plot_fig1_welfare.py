@@ -1,20 +1,16 @@
-"""Paper Figure 1: welfare and weights of the four symmetric strategies vs private accuracy.
-
-Usage: plot_fig1_welfare.py [results_name]
-"""
+"""Paper Figure 1: welfare and weights of the symmetric strategies vs private accuracy."""
 
 import json
-import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-from common import load
-from monoculture.io import REPO_ROOT, RESULTS_DIR
+from common import MINUS, choose_exp, load, paper_style, save
+from monoculture.io import RESULTS_DIR
 
-EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_video_shared"
+EXP = choose_exp("exp1_video_shared_precise")
 # Panel (a) has a broken y-axis: a linear main axis down to BREAK (%), and a short
 # lower axis on its own linear scale for the all-private curve below that.
 BREAK = -4.0
@@ -27,28 +23,8 @@ STYLE = {
     "public": dict(color=COLORS["public"], lw=1.4, ls="-", label=r"all-public ($\lambda = 1$)"),
     "private": dict(color=COLORS["private"], lw=1.6, ls="-.", label=r"all-private ($\lambda = 0$)"),
 }
-MINUS = "−"
 
-plt.rcParams.update({
-    "font.family": "serif",
-    "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
-    "mathtext.fontset": "stix",
-    "font.size": 9,
-    "axes.labelsize": 9,
-    "axes.titlesize": 9.5,
-    "xtick.labelsize": 8,
-    "ytick.labelsize": 8,
-    "legend.fontsize": 8,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "axes.grid": True,
-    "grid.alpha": 0.25,
-    "grid.linewidth": 0.5,
-    "axes.linewidth": 0.6,
-    "pdf.fonttype": 42,
-    "savefig.bbox": "tight",
-    "savefig.dpi": 300,
-})
+paper_style()
 
 
 def line_kw(key):
@@ -199,13 +175,7 @@ def main():
     fig.legend(handles=handles, loc="outside upper center", ncol=4, frameon=False,
                handlelength=2.4, columnspacing=1.4)
 
-    out = RESULTS_DIR / EXP / "figures"
-    out.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        name = f"fig1_welfare.{ext}"
-        fig.savefig(out / name)
-        print(f"  wrote {(out / name).relative_to(REPO_ROOT)}")
-    plt.close(fig)
+    save(fig, EXP, "fig1_welfare", formats=("pdf", "png"))
 
 
 if __name__ == "__main__":

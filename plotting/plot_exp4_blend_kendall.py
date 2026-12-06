@@ -1,18 +1,12 @@
 """Heatmaps of Kendall-tau change from blending two Mallows rankings."""
 
-import matplotlib as mpl
-import numpy as np
-
-import common
-
-mpl.rcdefaults()
-
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.colors import ListedColormap, TwoSlopeNorm
 
-load, save = common.load, common.save
+from common import choose_exp, load, save
 
-EXP = common.choose_exp("exp4_blend_kendall")
+EXP = choose_exp("exp4_blend_kendall")
 
 
 def _square(summary, column):
@@ -91,6 +85,7 @@ def _heat(ax, thetas, z, cmap, norm=None, vmin=None, vmax=None, zero=False):
     )
     if zero:
         ax.contour(thetas, thetas, np.ma.masked_invalid(z), levels=[0], colors="k", linewidths=0.6)
+    ax.grid(False)
     ax.set_xlabel(r"$\theta_1$")
     ax.set_ylabel(r"$\theta_2$")
     return im

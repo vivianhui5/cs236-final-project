@@ -14,7 +14,6 @@ def permutations(n):
 
 
 def mallows_pmf(orders, theta):
-    n = orders.shape[1]
     pos = np.argsort(orders, axis=1)
     inv = pos[:, :, None] > pos[:, None, :]
     tau = np.triu(inv, k=1).sum(axis=(1, 2))
@@ -52,13 +51,8 @@ def rum_pmf(orders, theta, values, scale):
             f"exact Gaussian RUM probabilities are implemented for n=3, got n={values.shape[0]}; use --method mc"
         )
     if np.isinf(theta):
-        true = tuple(int(i) for i in np.argsort(-values, kind="mergesort"))
-        p = np.zeros(len(orders))
-        for i, order in enumerate(orders):
-            if tuple(int(c) for c in order) == true:
-                p[i] = 1.0
-                return p
-        raise RuntimeError("true order missing from the permutation list")
+        true = np.argsort(-values, kind="mergesort")
+        return np.all(orders == true, axis=1).astype(float)
     scale = float(scale)
     if not scale > 0:
         raise ValueError(f"skill scale must be positive, got {scale}")

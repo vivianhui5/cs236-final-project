@@ -1,13 +1,7 @@
-"""Paper figures for exp2 (fixed hire fraction): recovery of the true top-ell as firms are added.
+"""Paper figures for exp2 (fixed hire fraction).
 
-Recovery here is recall: the share of the true top ell = m*k candidates that end up
-hired, from the per-trial `overlap` column. The public baseline is the lam = 1 row
-(all firms follow the public ranking), which hires exactly the public top ell.
-
-Writes three figures to results/exp2_fixed_fraction/figures/:
-  recovery_main.*      share of the public ranking's misses fixed, recall, best lambda
-  recovery_firms_vs_hires.*   same total hires, more firms vs more hires per firm
-  recovery_heatmap.*   recall gain over public for every (m, lambda)
+Recall = share of the true top ell = m*k candidates who are hired. The public
+baseline is the lam = 1 row, which hires exactly the public top ell.
 """
 
 import matplotlib.pyplot as plt
@@ -15,36 +9,16 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-from common import load
-from monoculture.io import REPO_ROOT, RESULTS_DIR
+from common import MINUS, load, paper_style
+from common import save as save_fig
 
 EXP = "exp2_fixed_fraction"
 MAIN_FRACTION = 0.2  # hire fraction shown in the single-config panels
-MINUS = "−"
 
 C_PUBLIC, C_BLEND, C_PRIVATE = "#52514e", "#2a78d6", "#1baf7a"
 C_THETA = {0.25: "#2a78d6", 0.111: "#6250d6"}
 
-plt.rcParams.update({
-    "font.family": "serif",
-    "font.serif": ["Times New Roman", "Times", "DejaVu Serif"],
-    "mathtext.fontset": "stix",
-    "font.size": 9,
-    "axes.labelsize": 9,
-    "axes.titlesize": 9.5,
-    "xtick.labelsize": 8,
-    "ytick.labelsize": 8,
-    "legend.fontsize": 8,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "axes.grid": True,
-    "grid.alpha": 0.25,
-    "grid.linewidth": 0.5,
-    "axes.linewidth": 0.6,
-    "pdf.fonttype": 42,
-    "savefig.bbox": "tight",
-    "savefig.dpi": 300,
-})
+paper_style()
 
 KEY = ["theta_private", "k", "hire_fraction", "m"]
 
@@ -78,12 +52,7 @@ def recovery_table(sweep: pd.DataFrame) -> pd.DataFrame:
 
 
 def save(fig, name):
-    out = RESULTS_DIR / EXP / "figures"
-    out.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(out / f"{name}.{ext}")
-        print(f"  wrote {(out / f'{name}.{ext}').relative_to(REPO_ROOT)}")
-    plt.close(fig)
+    save_fig(fig, EXP, name, formats=("pdf", "png"))
 
 
 def pct_axis(ax):

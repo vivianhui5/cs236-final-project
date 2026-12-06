@@ -1,17 +1,16 @@
 """Welfare heatmap as theta_private moves from the first summary row to the last."""
 
 import json
-import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.lines import Line2D
 
-from common import fmt_theta, load
+from common import choose_exp, fmt_theta, load
 from monoculture.io import REPO_ROOT, RESULTS_DIR
 
-EXP = sys.argv[1] if len(sys.argv) > 1 else "exp1_video"
+EXP = choose_exp("exp1_video")
 
 
 def main():
@@ -34,8 +33,7 @@ def main():
             best = nash.loc[nash.W.idxmax()]
             nash_at.append((best.lam1, best.lam2))
 
-    # Scale from the frame that contains the overall maximum, so the top of the
-    # range is not crushed by the very low welfare at low private accuracy.
+    # Color scale from the frame with the overall maximum, so low-accuracy frames don't flatten it.
     best_theta = max(thetas, key=lambda theta: images[theta].max())
     vmin = float(images[best_theta].min())
     vmax = float(images[best_theta].max())
