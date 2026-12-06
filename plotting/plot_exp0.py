@@ -189,8 +189,8 @@ def comparison(binary_csv, blend_csv, vertical=False):
         for ax in (ax_a, ax_b):
             outline_band(ax, band)
         n = config_n(blend_csv)
-        ax_a.set_title("(a) Binary game: each firm plays A ($\\lambda = 1$) or H ($\\lambda = 0$)")
-        ax_b.set_title(f"(b) Blended game: each firm picks any of the {len(lam_actions(n))} "
+        ax_a.set_title("(a) Binary game: each decision maker plays A ($\\lambda = 1$) or H ($\\lambda = 0$)")
+        ax_b.set_title(f"(b) Blended game: each decision maker picks any of the {len(lam_actions(n))} "
                        "exact $\\lambda$ actions")
         kr = Patch(facecolor="#e0e0e0", hatch="\\\\", edgecolor="w", ls="--", lw=1.5,
                    path_effects=BAND_EDGE, label="all-public is Nash, all-private is better")
