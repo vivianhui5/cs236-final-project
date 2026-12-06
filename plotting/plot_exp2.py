@@ -81,7 +81,7 @@ def main():
     r = summary.iloc[0]
     fig, (a, b) = plt.subplots(1, 2, figsize=(6.75, 3.8), layout="constrained")
     panel(fig, a, w, summary, "welfare_gain", "lam_opt", "welfare",
-          "welfare gain over all-public (pp)", "(a) Welfare")
+          "welfare gain over all-public (%)", "(a) Welfare")
     panel(fig, b, w, summary, "recall_gain", "lam_recall_max", "recall",
           "recall gain over all-public (pp)", "(b) Recall")
     a.set_ylabel(r"$\lambda$")
